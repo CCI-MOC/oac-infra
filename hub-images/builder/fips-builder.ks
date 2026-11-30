@@ -15,8 +15,10 @@ timezone UTC --utc
 # connected device is the XCC's USB link (169.254.95.x), which has no route.
 network --device=ens5f0np0 --bootproto=dhcp --hostname=fips-builder --activate
 rootpw --lock
-user --name=builder --groups=wheel --lock
-sshkey --username=builder "@SSH_PUBKEY@"
+# Accounts, rendered by render-ks.sh: the `builder` service account the
+# image build runs as, then one per name in hub-images/builder/operators
+# with the keys from people/<name>/ssh-keys/. See accounts.py.
+@ACCOUNTS@
 
 zerombr
 clearpart --all --initlabel
@@ -37,9 +39,12 @@ awscli2
 %end
 
 %post --log=/root/ks-post.log
-# SSH keys only, so sudo cannot ask for a password.
-echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
-chmod 0440 /etc/sudoers.d/builder
+# Every account here has a locked password and logs in by key, so sudo
+# cannot ask for one; without NOPASSWD, sudo is simply unusable. Granted
+# to the wheel group rather than per user, because the account list lives
+# in hub-images/builder/operators and should not need a second edit here.
+echo '%wheel ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/wheel-nopasswd
+chmod 0440 /etc/sudoers.d/wheel-nopasswd
 # The builder runs rootless under this user.
 loginctl enable-linger builder || true
 %end

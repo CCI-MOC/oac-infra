@@ -1,0 +1,18 @@
+# People with a login on the FIPS build host, one username per line.
+#
+# Each name must have a directory at people/<name>/ssh-keys/ in this repo;
+# every *.pub there is read, and each key line in it is used. Accounts are
+# created in the `wheel` group with a locked password, so key-only login and
+# passwordless sudo - the same shape as `builder`, because a locked password
+# makes sudo unusable otherwise.
+#
+# FIPS rejects Ed25519, so those key lines are skipped with a warning rather
+# than failing the render. Anyone listed here whose keys are all Ed25519 gets
+# no usable login, and accounts.py says so.
+#
+# This list is read by render-ks.sh (at install) and by sync-accounts.sh
+# (against a host already running). Removing a name here does NOT delete the
+# account on a running host; sync-accounts.sh reports it for you to remove by
+# hand, deliberately, rather than locking someone out on a typo.
+
+tzumainn
