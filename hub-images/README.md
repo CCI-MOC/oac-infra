@@ -39,9 +39,29 @@ it replaces the ISO on the bastion.
 
 - **The host:** RHEL 9 installed in FIPS mode from `builder/fips-builder.ks`,
   rendered by `builder/render-ks.sh` with the registration from Secrets
-  Manager `hub-images/rhsm` and the builder's SSH key.
+  Manager `hub-images/rhsm` and the keys for the `builder` account.
   It does not depend on any OpenShift cluster, so it can rebuild a hub when
   none is running.
+- **Who can log in:** `builder/operators`, one username per line, with the
+  keys read from `people/<name>/ssh-keys/`. The access list is reviewable
+  here rather than being whatever was passed on the command line the day the
+  host was installed. Accounts are in `wheel` with a locked password, so
+  key-only login and passwordless sudo - a locked password makes sudo
+  unusable otherwise. FIPS rejects Ed25519, so those key lines are skipped
+  with a warning; a person with no ECDSA or RSA key is an error rather than
+  a login nobody can use.
+
+  `operators` is read at install time by the kickstart, so adding a name does
+  nothing to a host already running. For that:
+
+  ```bash
+  ./builder/sync-accounts.sh            # show what it would do
+  ./builder/sync-accounts.sh --apply    # do it
+  ```
+
+  It creates and updates and never deletes: an account in `wheel` that is not
+  listed is reported for you to remove deliberately, so a typo cannot lock
+  anybody out.
 - **A new OpenShift release:** change `builder/release`; the next run builds
   the image for it.
 - **Secrets Manager:** `hub-images/pull-secret` (the pull secret) and
