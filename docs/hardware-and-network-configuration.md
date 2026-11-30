@@ -41,9 +41,9 @@ The networking for these nodes are configured through [MOC2-CORE-1](https://gith
 | MOC-R440-U15       | r440           | 10.3.10.115  | NIC1: 219, NIC2: 2317 | Compliant Dev Infra Control  |
 | MOC-R440-U16       | r440           | 10.3.10.116  | NIC1: 219, NIC2: 2317 | Compliant Dev Infra Control  |
 | MOC-R440-U17       | r440           | 10.3.10.117  |                       | Memory Fault (could be fine) |
-| MOC-R440-U18       | r440           | 10.3.10.118  | NIC1: 226, NIC2: 2323 | Compliant Prod Infra Control |
-| MOC-R440-U19       | r440           | 10.3.10.119  | NIC1: 226, NIC2: 2323 | Compliant Prod Infra Control |
-| MOC-R440-U20       | r440           | 10.3.10.120  | NIC1: 226, NIC2: 2323 | Compliant Prod Infra Control |
+| MOC-R440-U18       | r440           | 10.3.10.118  | NIC1: 226, NIC2: 2323 | SE Prod Hub Control          |
+| MOC-R440-U19       | r440           | 10.3.10.119  | NIC1: 226, NIC2: 2323 | SE Prod Hub Control          |
+| MOC-R440-U20       | r440           | 10.3.10.120  | NIC1: 226, NIC2: 2323 | SE Prod Hub Control          |
 | MOC-R440-U21       | r440           | 10.3.10.121  |                       |                              |
 
 ### SD530s
@@ -54,22 +54,22 @@ The networking for these nodes are configured through [MOC2-R4PCC06-SW-TORS-A](h
 |     Node Name      | Resource Class | IPMI Address |       Networking      | Purpose                     |
 | ------------------ | -------------- | ------------ | --------------------- | --------------------------- |
 | MOC-R4PCC06U01-N01 | sd530          | 10.2.22.51   | NIC1: 911             | FIPS Build Host             |
-| MOC-R4PCC06U01-N02 | sd530          | 10.2.22.52   | NIC1: 226, NIC2: 2323 | Compliant Prod Infra Worker |
-| MOC-R4PCC06U01-N03 | sd530          | 10.2.22.53   | NIC1: 227             | Compliant Prod Tang (temp)  |
+| MOC-R4PCC06U01-N02 | sd530          | 10.2.22.52   | NIC1: 226, NIC2: 2323 | SE Prod Hub Worker          |
+| MOC-R4PCC06U01-N03 | sd530          | 10.2.22.53   | NIC1: 227             | SE Prod Tang (temp)         |
 | MOC-R4PCC06U01-N04 | sd530          | 10.2.22.54   |                       |                             |
-| MOC-R4PCC06U03-N01 | sd530          | 10.2.22.61   | NIC1: 226, NIC2: 2323 | Compliant Prod Infra Worker |
+| MOC-R4PCC06U03-N01 | sd530          | 10.2.22.61   | NIC1: 226, NIC2: 2323 | SE Prod Hub Worker          |
 | MOC-R4PCC06U03-N02 | sd530          | 10.2.22.62   |                       |                             |
 | MOC-R4PCC06U03-N03 | sd530          | 10.2.22.63   |                       |                             |
 | MOC-R4PCC06U03-N04 | sd530          | 10.2.22.64   |                       |                             |
-| MOC-R4PCC06U05-N01 | sd530          | 10.2.22.71   | NIC1: 226, NIC2: 2323 | Compliant Prod Infra Worker |
+| MOC-R4PCC06U05-N01 | sd530          | 10.2.22.71   | NIC1: 226, NIC2: 2323 | SE Prod Hub Worker          |
 | MOC-R4PCC06U05-N02 | sd530          | 10.2.22.72   |                       |                             |
 | MOC-R4PCC06U05-N03 | sd530          | 10.2.22.73   |                       |                             |
 | MOC-R4PCC06U05-N04 | sd530          | 10.2.22.74   |                       |                             |
-| MOC-R4PCC06U07-N01 | sd530          | 10.2.22.81   | NIC1: 226, NIC2: 2323 | Compliant Prod Infra Worker |
+| MOC-R4PCC06U07-N01 | sd530          | 10.2.22.81   | NIC1: 226, NIC2: 2323 | SE Prod Hub Worker          |
 | MOC-R4PCC06U07-N02 | sd530          | 10.2.22.82   |                       |                             |
 | MOC-R4PCC06U07-N03 | sd530          | 10.2.22.83   |                       |                             |
 | MOC-R4PCC06U07-N04 | sd530          | 10.2.22.84   |                       |                             |
-| MOC-R4PCC06U09-N01 | sd530          | 10.2.22.91   | NIC1: 226, NIC2: 2323 | Compliant Prod Infra Worker |
+| MOC-R4PCC06U09-N01 | sd530          | 10.2.22.91   | NIC1: 226, NIC2: 2323 | SE Prod Hub Worker          |
 | MOC-R4PCC06U09-N02 | sd530          | 10.2.22.92   |                       |                             |
 | MOC-R4PCC06U09-N03 | sd530          | 10.2.22.93   |                       |                             |
 | MOC-R4PCC06U09-N04 | sd530          | 10.2.22.94   |                       |                             |
