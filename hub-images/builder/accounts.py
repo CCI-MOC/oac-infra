@@ -72,6 +72,29 @@ def remote_script(people):
     import shlex
     names = sorted(people)
     out = ["set -eu", "changed=0", "listed=%s" % shlex.quote(" ".join(names))]
+    # The accounts have locked passwords, so sudo cannot prompt; without this
+    # drop-in a member of wheel falls through to the stock
+    # "%wheel ALL=(ALL) ALL" and sudo asks for a password nobody has. The
+    # kickstart writes the same file at install, and this is the half that was
+    # missing: a host installed from the kickstart was right and a host synced
+    # by this script was not, which is the drift this script exists to avoid.
+    # Written through a temporary file and checked with visudo before it is
+    # moved into place, because a malformed sudoers file locks everyone out of
+    # root on a host whose passwords are all locked.
+    out += [
+        'want="%wheel ALL=(ALL) NOPASSWD: ALL"',
+        'if [ "$(sudo cat /etc/sudoers.d/wheel-nopasswd 2>/dev/null)" != "$want" ]; then',
+        '  tmp=$(mktemp)',
+        '  printf "%s\\n" "$want" > "$tmp"',
+        '  if sudo visudo -c -f "$tmp" >/dev/null; then',
+        '    sudo install -m 0440 -o root -g root "$tmp" /etc/sudoers.d/wheel-nopasswd',
+        '    echo "installed /etc/sudoers.d/wheel-nopasswd"; changed=1',
+        '  else',
+        '    rm -f "$tmp"; echo "refusing to install a sudoers file visudo rejects" >&2; exit 1',
+        '  fi',
+        '  rm -f "$tmp"',
+        'fi',
+    ]
     for name in names:
         q = shlex.quote(name)
         # $(cat) strips trailing newlines, so hold the keys without one

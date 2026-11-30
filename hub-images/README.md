@@ -61,7 +61,15 @@ it replaces the ISO on the bastion.
 
   It creates and updates and never deletes: an account in `wheel` that is not
   listed is reported for you to remove deliberately, so a typo cannot lock
-  anybody out.
+  anybody out. It also installs `/etc/sudoers.d/wheel-nopasswd`, the same
+  file the kickstart writes, because the accounts have locked passwords and
+  without it a member of `wheel` falls through to the stock
+  `%wheel ALL=(ALL) ALL` and sudo asks for a password nobody has. The file is
+  checked with `visudo` before it is moved into place.
+
+  `/etc/sudoers.d/builder` is left alone on a host installed before this: it
+  is redundant once the wheel file is there, and removing a sudoers file by
+  script on a host whose passwords are all locked is not worth the risk.
 - **A new OpenShift release:** change `builder/release`; the next run builds
   the image for it.
 - **Secrets Manager:** `hub-images/pull-secret` (the pull secret) and
