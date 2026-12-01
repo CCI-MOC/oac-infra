@@ -23,7 +23,7 @@ case "$(hostname)" in
   *{{ master3_hostname }}*) WWN="{{ master3_etcd_drive_wwn }}" ;;
   *) exit 0 ;;
 esac
-DISK="/dev/disk/by-id/wwn-$WWN"
+DISK="/dev/disk/by-id/{{ etcd_disk_id_prefix }}-$WWN"
 PART=/dev/disk/by-partlabel/etcd
 STAMP=/etc/etcd-disk.done
 

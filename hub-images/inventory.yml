@@ -23,4 +23,7 @@ all:
     se-core:
       hosts:
         se-core:
+    se-prod-hub:
+      hosts:
+        se-prod-hub:
           ansible_connection: local

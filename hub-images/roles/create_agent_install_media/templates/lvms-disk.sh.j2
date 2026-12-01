@@ -22,7 +22,7 @@ case "$(hostname)" in
 {% endfor %}
   *) exit 0 ;;
 esac
-DISK="/dev/disk/by-id/wwn-$WWN"
+DISK="/dev/disk/by-id/{{ lvms_disk_id_prefix }}-$WWN"
 PART=/dev/disk/by-partlabel/lvms
 STAMP=/etc/lvms-disk.done
 
