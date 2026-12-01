@@ -12,7 +12,11 @@
 #
 # Needs: the operator's own AWS SSO session for Secrets Manager (log in on
 # this host first: aws sso login --use-device-code --profile <profile>), and
-# SSH access to the bastion. The host stores no AWS credentials: the session's
+# SSH access to the bastion -- which for a human operator means connecting
+# here with `ssh -A`, because step 5 authenticates outward as you and the
+# operator accounts hold no private key. Without it the run reaches step 5
+# and fails there, looking like a build problem rather than an SSH one.
+# The host stores no AWS credentials: the session's
 # temporary keys are passed into the containers for this run only. Environment overrides: AWS_PROFILE,
 # PULL_SECRET_ID (default hub-images/pull-secret), BASTION (default
 # 10.2.0.82), BASTION_BOOT_DIR (default /srv/boot), NO_UPLOAD=1 (keep the ISO

@@ -16,9 +16,24 @@ FIPS clusters' boot media can only be made on a host in FIPS mode:
 one command:
 
 ```bash
+ssh -A <you>@10.2.0.99                                # -A matters; see below
 aws sso login --use-device-code --profile <profile>   # your own session; the host stores no AWS keys
 AWS_PROFILE=<profile> ./build.sh compliant-dev-infra
 ```
+
+**Connect with `ssh -A`.** The last step rsyncs the ISO from the build host to
+the bastion, which is a second hop outward, authenticated as you. Operator
+accounts here hold an `authorized_keys` and no private key, by design, so
+without a forwarded agent the build runs all the way through and then fails on
+the upload, which reads as a build failure rather than an SSH one. The bastion
+already has the accounts: anyone in `builder/operators` should be in `wheel`
+there too, because `/srv/boot` is group-writable by `wheel`.
+
+`sudo -iu builder` would also get the ISO across, since that account has a
+dedicated key for exactly this hop. Prefer `-A`: `build.sh` fetches the pull
+secret and the hub's SSH key under *your* AWS SSO session, and running as
+`builder` would put those fetches under a shared identity instead. Use
+`NO_UPLOAD=1` and move the ISO yourself if you have no agent to forward.
 
 It checks the host is in FIPS mode, runs the playbook in a pinned toolchain
 image (`builder/`, built on first use for the release in `builder/release`),
