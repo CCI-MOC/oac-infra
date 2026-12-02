@@ -276,6 +276,26 @@ all:
                 se-prod-hub-compute-4:
                   node_name: MOC-R4PCC06U09-N01
                   bmc_addr: 10.2.22.91
+        se_core:
+          vars:
+            cluster: core
+            bm_management: bmc
+            bmc_type: idrac
+          children:
+            se_core_controller:
+              vars:
+                # switch to se-core-agent.x86_64.iso once hub-images builds it
+                boot_image_url: "http://10.2.0.82/boot/discovery-r440.iso"
+              hosts:
+                core-control-0:
+                  node_name: MOC-R440-U17
+                  bmc_addr: 10.3.10.117
+                core-control-1:
+                  node_name: MOC-R440-U21
+                  bmc_addr: 10.3.10.121
+                core-control-2:
+                  node_name: MOC-R440-U36
+                  bmc_addr: 10.3.10.136
     bu_ist_demo_clusters:
       children:
         bu_ist_demo_infra:
