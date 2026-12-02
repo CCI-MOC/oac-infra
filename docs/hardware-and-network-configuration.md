@@ -14,6 +14,8 @@
 | Compliant Dev Infra | 219     | 10.20.18.0/23 |
 | Compliant Dev Workload0 | 220 | 10.20.20.0/23 |
 | OAC Bare Metal 1    | 225     | 10.20.30.0/24 |
+| SE Prod Hub         | 226     | 10.20.32.0/23 |
+| SE Core             | 227     | 10.20.34.0/23 |
 | PureStorage Infra   | 2311    | 10.9.1.0/24   |
 | PureStorage Staging | 2312    | 10.9.2.0/24   |
 | PureStorage Prod    | 2313    | 10.9.8.0/22   |
@@ -21,6 +23,8 @@
 | PureStorage BU IST Demo Workload | 2322 | 10.9.16.0/24 |
 | PureStorage Compliant Dev Infra | 2317 | 10.9.7.0/24 |
 | PureStorage Compliant Dev Workload0 | 2318 | 10.9.12.0/24 |
+| PureStorage SE Prod Hub | 2323 | 10.9.17.0/24 |
+| PureStorage SE Core | 2324 | 10.9.18.0/24 |
 
 ### Other Networks
 
@@ -40,11 +44,12 @@ The networking for these nodes are configured through [MOC2-CORE-1](https://gith
 | MOC-R440-U14       | r440           | 10.3.10.114  | NIC1: 219, NIC2: 2317 | Compliant Dev Infra Control  |
 | MOC-R440-U15       | r440           | 10.3.10.115  | NIC1: 219, NIC2: 2317 | Compliant Dev Infra Control  |
 | MOC-R440-U16       | r440           | 10.3.10.116  | NIC1: 219, NIC2: 2317 | Compliant Dev Infra Control  |
-| MOC-R440-U17       | r440           | 10.3.10.117  |                       | Memory Fault (could be fine) |
+| MOC-R440-U17       | r440           | 10.3.10.117  | NIC1: 227, NIC2: 2324 | SE Core Control (mem fault?) |
 | MOC-R440-U18       | r440           | 10.3.10.118  | NIC1: 226, NIC2: 2323 | SE Prod Hub Control          |
 | MOC-R440-U19       | r440           | 10.3.10.119  | NIC1: 226, NIC2: 2323 | SE Prod Hub Control          |
 | MOC-R440-U20       | r440           | 10.3.10.120  | NIC1: 226, NIC2: 2323 | SE Prod Hub Control          |
-| MOC-R440-U21       | r440           | 10.3.10.121  |                       |                              |
+| MOC-R440-U21       | r440           | 10.3.10.121  | NIC1: 227, NIC2: 2324 | SE Core Control              |
+| MOC-R440-U36       | r440           | 10.3.10.136  | NIC1: 227, NIC2: 2324 | SE Core Control              |
 
 ### SD530s
 
