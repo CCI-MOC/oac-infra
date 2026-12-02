@@ -58,9 +58,9 @@ The networking for these nodes are configured through [MOC2-R4PCC06-SW-TORS-A](h
 | MOC-R4PCC06U01-N03 | sd530          | 10.2.22.53   | NIC1: 227             | SE Prod Tang (temp)         |
 | MOC-R4PCC06U01-N04 | sd530          | 10.2.22.54   |                       |                             |
 | MOC-R4PCC06U03-N01 | sd530          | 10.2.22.61   | NIC1: 226, NIC2: 2323 | SE Prod Hub Worker          |
-| MOC-R4PCC06U03-N02 | sd530          | 10.2.22.62   |                       |                             |
-| MOC-R4PCC06U03-N03 | sd530          | 10.2.22.63   |                       |                             |
-| MOC-R4PCC06U03-N04 | sd530          | 10.2.22.64   |                       |                             |
+| MOC-R4PCC06U03-N02 | sd530          | 10.2.22.62   | NIC1: 219, NIC2: 2317 | SE Dev Hub Worker           |
+| MOC-R4PCC06U03-N03 | sd530          | 10.2.22.63   | NIC1: 219, NIC2: 2317 | SE Dev Hub Worker           |
+| MOC-R4PCC06U03-N04 | sd530          | 10.2.22.64   | NIC1: 219, NIC2: 2317 | SE Dev Hub Worker           |
 | MOC-R4PCC06U05-N01 | sd530          | 10.2.22.71   | NIC1: 226, NIC2: 2323 | SE Prod Hub Worker          |
 | MOC-R4PCC06U05-N02 | sd530          | 10.2.22.72   |                       |                             |
 | MOC-R4PCC06U05-N03 | sd530          | 10.2.22.73   |                       |                             |
