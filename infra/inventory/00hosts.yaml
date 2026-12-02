@@ -284,8 +284,7 @@ all:
           children:
             se_core_controller:
               vars:
-                # switch to se-core-agent.x86_64.iso once hub-images builds it
-                boot_image_url: "http://10.2.0.82/boot/discovery-r440.iso"
+                boot_image_url: "http://10.2.0.82/boot/se-core-agent.x86_64.iso"
               hosts:
                 core-control-0:
                   node_name: MOC-R440-U17

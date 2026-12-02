@@ -20,3 +20,7 @@ all:
       hosts:
         compliant-dev-infra:
           ansible_connection: local
+    se-core:
+      hosts:
+        se-core:
+          ansible_connection: local

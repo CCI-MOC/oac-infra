@@ -69,6 +69,7 @@
     src: 99-worker-custom-configs.j2
 
 - name: Create 98-master-var-lib-etcd.yaml
+  when: etcd_disk | bool
   ansible.builtin.template:
     dest: "{{ work_dir }}/openshift/98-master-var-lib-etcd.yaml"
     mode: '0755'
@@ -104,7 +105,13 @@
     - { src: agent-config.yaml, dest: agent-config.yaml }
     - { src: machine-configs/99-master-custom-configs.yaml, dest: 99-master-custom-configs.yaml }
     - { src: machine-configs/99-worker-custom-configs.yaml, dest: 99-worker-custom-configs.yaml }
-    - { src: openshift/98-master-var-lib-etcd.yaml, dest: 98-master-var-lib-etcd.yaml }
+
+- name: Preserve rendered etcd disk manifest
+  when: etcd_disk | bool
+  ansible.builtin.copy:
+    src: "{{ work_dir }}/openshift/98-master-var-lib-etcd.yaml"
+    dest: "{{ rendered_manifests_dir }}/98-master-var-lib-etcd.yaml"
+    remote_src: true
 
 - name: Create manifests from generated files
   ansible.builtin.command: "{{ openshift_install }} agent create cluster-manifests --dir {{ work_dir }}"
