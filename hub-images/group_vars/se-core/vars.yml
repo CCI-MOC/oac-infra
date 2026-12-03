@@ -16,25 +16,25 @@ base_domain: se.massopen.cloud
 
 # host info for MOC-R440-U17
 master1_hostname: "moc-r440-u17"
-master1_ip: "10.20.34.23"
+master1_ip: "10.20.34.21"
 master1_mac: "b4:96:91:22:df:fc"
 master1_install_drive_serial: "0032bcf9ad9d39a332009ef35c604609"
 
 # host info for MOC-R440-U21
 master2_hostname: "moc-r440-u21"
-master2_ip: "10.20.34.24"
+master2_ip: "10.20.34.22"
 master2_mac: "b4:96:91:22:b3:fc"
 master2_install_drive_serial: "003dbbc3b2b93361b8009bf35c604609"
 
 # host info for MOC-R440-U36
 master3_hostname: "moc-r440-u36"
-master3_ip: "10.20.34.25"
+master3_ip: "10.20.34.23"
 master3_mac: "b4:96:91:22:b4:00"
 master3_install_drive_serial: "00b183dcafbabf56b800540559604609"
 
-# Node IPs: static, set by the agent ISO. They are the addresses each node
-# had from DHCP under discovery, as for compliant-dev-infra; pin them in the
-# DHCP server so its pool does not hand them out again. The VIPs are in the
+# Node IPs: static, set by the agent ISO, and pinned to the MACs above in
+# pfSense. Nodes are in the lower /24, below the DHCP pool (10.20.34.25 and
+# up); .1-.3 are the firewalls and .15 the Tang server. The VIPs are in the
 # upper /24, as for the other clusters; DNS records in moc-aws.
 machine_network: 10.20.34.0/23
 rendezvous_ip: "{{ master1_ip }}"
