@@ -1,0 +1,62 @@
+---
+# core.se.massopen.cloud: standalone compact cluster (three R440s, no
+# workers) that will run the SE clusters' Tang servers.
+cluster_domain_name: core
+base_domain: se.massopen.cloud
+
+# MACs and install disk serials from the discovery ISO (2026-12-02). Each
+# R440's two SSDs are one PERC RAID1 virtual disk (sda, 446.6G), so there is a
+# single install disk and etcd stays on it (etcd_disk below); the four 5.8T
+# NVMe drives are unused. The MAC is port 1 (eth2 under discovery), on the
+# cluster network (VLAN 227); the installer finds it by MAC, so the eno1 label
+# in agent-config.j2 is only a name. Port 2 (eth3, VLAN 2324, storage) is not
+# configured here. U17 and U36 have their ports cabled to the opposite
+# switches (port 1 to MOC2-CORE-2), so ansible-switches swaps their VLANs to
+# keep 227 on port 1 everywhere.
+
+# host info for MOC-R440-U17
+master1_hostname: "moc-r440-u17"
+master1_ip: "10.20.34.21"
+master1_mac: "b4:96:91:22:df:fc"
+master1_install_drive_serial: "0032bcf9ad9d39a332009ef35c604609"
+
+# host info for MOC-R440-U21
+master2_hostname: "moc-r440-u21"
+master2_ip: "10.20.34.22"
+master2_mac: "b4:96:91:22:b3:fc"
+master2_install_drive_serial: "003dbbc3b2b93361b8009bf35c604609"
+
+# host info for MOC-R440-U36
+master3_hostname: "moc-r440-u36"
+master3_ip: "10.20.34.23"
+master3_mac: "b4:96:91:22:b4:00"
+master3_install_drive_serial: "00b183dcafbabf56b800540559604609"
+
+# Node IPs: static, set by the agent ISO, and pinned to the MACs above in
+# pfSense. Nodes are in the lower /24, below the DHCP pool (10.20.34.25 and
+# up); .1-.3 are the firewalls and .15 the Tang server. The VIPs are in the
+# upper /24, as for the other clusters; DNS records in moc-aws.
+machine_network: 10.20.34.0/23
+rendezvous_ip: "{{ master1_ip }}"
+gateway_ip: 10.20.34.1
+dns_ip: 8.8.8.8
+cluster_network: 10.128.0.0/14
+svc_network: 172.30.0.0/16
+
+ntp: us.pool.ntp.org
+
+api_ip: 10.20.35.11
+ingress_ip: 10.20.35.12
+
+# No separate etcd disk: etcd stays on the install disk (the RAID1 virtual
+# disk), so the TPM encryption below covers it.
+etcd_disk: false
+
+fips_enabled: true
+# This cluster serves Tang, so it cannot unlock its own disks through Tang;
+# it uses the nodes' TPMs instead.
+diskencryption_mode: tpmv2
+
+# Public key -- not sensitive, safe to track in plain YAML.
+ssh_public_key: >-
+  {{ lookup("ansible.builtin.file", [playbook_dir, "credentials", "se-core", "se-core-key.pub"]|join("/")) }}
