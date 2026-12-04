@@ -256,18 +256,31 @@ all:
               hosts:
                 # Every other worker on this cluster is a GPU node, which is
                 # why an unpinned project's pods could land on a GPU node a
-                # tenant was promised (MOC-issues #814). This is the one
-                # machine that is not, so it is the cluster's general-purpose
-                # capacity: it carries massopen.cloud/general-purpose=true and
-                # is the fallback for projects that ask for nothing
-                # (oac-apps #351, #346).
+                # tenant was promised (MOC-issues #814). These are the
+                # machines that are not, so they are the cluster's
+                # general-purpose capacity: they carry
+                # massopen.cloud/general-purpose=true and are the fallback for
+                # projects that ask for nothing (oac-apps #351, #346).
                 #
-                # Switch ports done: Ethernet1/6/1 on both TORS switches in
-                # MOC2-R4PCC06, access VLAN 220 on A and 2318 on B
-                # (ansible-switches #167, playbook run 2026-12-04).
+                # Deliberately in different D2 enclosures. Four SD530s share a
+                # chassis, its power supplies and its midplane, so two
+                # general-purpose workers in one would mean a chassis fault
+                # leaves unpinned work nowhere to run, which is the situation
+                # the second machine exists to prevent.
+                #
+                # Ready since 2026-12-04. Switch ports Ethernet1/6/1 on both
+                # TORS switches in MOC2-R4PCC06, access VLAN 220 on A and 2318
+                # on B (ansible-switches #167).
                 compliant-dev-workload0-compute-0:
                   node_name: MOC-R4PCC06U11-N01
                   bmc_addr: 10.2.22.101
+                  resource_class: lenovo-sd530
+                # Not installed yet. Switch ports claimed in
+                # ansible-switches #168: Ethernet1/7/1 on both TORS switches,
+                # the same 220 on A and 2318 on B.
+                compliant-dev-workload0-compute-1:
+                  node_name: MOC-R4PCC06U13-N01
+                  bmc_addr: 10.2.22.111
                   resource_class: lenovo-sd530
     compliant_clusters:
       children:
