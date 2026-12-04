@@ -61,6 +61,25 @@ workers:
     install_drive_serial: "BTHC71460473200QGN"
     lvms_drive_wwn: "0x55cd2e414db9177c"
 
+  # MOC-R4PCC06U03-N02 (XCC 10.2.22.62, service tag J1016RCB)
+  - hostname: "moc-r4pcc06u03-n02"
+    ip: "10.20.18.115"
+    mac: "0c:42:a1:5f:a8:58"
+    install_drive_serial: "2934BD73"
+    lvms_drive_wwn: "0x500a07512934b9a5"
+  # MOC-R4PCC06U03-N03 (XCC 10.2.22.63, service tag J1016RC8)
+  - hostname: "moc-r4pcc06u03-n03"
+    ip: "10.20.18.114"
+    mac: "0c:42:a1:5f:b2:c4"
+    install_drive_serial: "2934BD26"
+    lvms_drive_wwn: "0x500a07512934b8a4"
+  # MOC-R4PCC06U03-N04 (XCC 10.2.22.64, service tag J1016RC4)
+  - hostname: "moc-r4pcc06u03-n04"
+    ip: "10.20.18.126"
+    mac: "0c:42:a1:5f:a7:50"
+    install_drive_serial: "2934C038"
+    lvms_drive_wwn: "0x500a07512934bee0"
+
 machine_network: 10.20.18.0/23
 rendezvous_ip: 10.20.18.23
 gateway_ip: 10.20.18.1
