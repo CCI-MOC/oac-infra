@@ -63,9 +63,9 @@ The networking for these nodes are configured through [MOC2-R4PCC06-SW-TORS-A](h
 | MOC-R4PCC06U01-N03 | sd530          | 10.2.22.53   | NIC1: 227             | SE Prod Tang (temp)         |
 | MOC-R4PCC06U01-N04 | sd530          | 10.2.22.54   |                       |                             |
 | MOC-R4PCC06U03-N01 | sd530          | 10.2.22.61   | NIC1: 226, NIC2: 2323 | SE Prod Hub Worker          |
-| MOC-R4PCC06U03-N02 | sd530          | 10.2.22.62   | NIC1: 219, NIC2: 2317 | SE Dev Hub Worker           |
-| MOC-R4PCC06U03-N03 | sd530          | 10.2.22.63   | NIC1: 219, NIC2: 2317 | SE Dev Hub Worker           |
-| MOC-R4PCC06U03-N04 | sd530          | 10.2.22.64   | NIC1: 219, NIC2: 2317 | SE Dev Hub Worker           |
+| MOC-R4PCC06U03-N02 | sd530          | 10.2.22.62   | NIC1: 219, NIC2: 2317 | Compliant Dev Infra Worker   |
+| MOC-R4PCC06U03-N03 | sd530          | 10.2.22.63   | NIC1: 219, NIC2: 2317 | Compliant Dev Infra Worker   |
+| MOC-R4PCC06U03-N04 | sd530          | 10.2.22.64   | NIC1: 219, NIC2: 2317 | Compliant Dev Infra Worker   |
 | MOC-R4PCC06U05-N01 | sd530          | 10.2.22.71   | NIC1: 226, NIC2: 2323 | SE Prod Hub Worker          |
 | MOC-R4PCC06U05-N02 | sd530          | 10.2.22.72   |                       |                             |
 | MOC-R4PCC06U05-N03 | sd530          | 10.2.22.73   |                       |                             |
@@ -78,7 +78,7 @@ The networking for these nodes are configured through [MOC2-R4PCC06-SW-TORS-A](h
 | MOC-R4PCC06U09-N02 | sd530          | 10.2.22.92   |                       |                             |
 | MOC-R4PCC06U09-N03 | sd530          | 10.2.22.93   |                       |                             |
 | MOC-R4PCC06U09-N04 | sd530          | 10.2.22.94   |                       |                             |
-| MOC-R4PCC06U11-N01 | sd530          | 10.2.22.101  |                       |                             |
+| MOC-R4PCC06U11-N01 | sd530          | 10.2.22.101  | NIC1: 220, NIC2: 2318 | Compliant Dev Workload0 Worker (claimed, not yet cabled) |
 | MOC-R4PCC06U11-N02 | sd530          | 10.2.22.102  |                       |                             |
 | MOC-R4PCC06U11-N03 | sd530          | 10.2.22.103  |                       |                             |
 | MOC-R4PCC06U11-N04 | sd530          | 10.2.22.104  |                       |                             |
@@ -163,9 +163,9 @@ The nodes in rack R4PAC10 have been removed from ESI and dedicated to this proje
 | MOC-R4PAC10U31-S1A | fc430          | 10.2.13.161  | NIC1: 223, NIC2: 2321 | BU IST Demo Infra Control |
 | MOC-R4PAC10U31-S1B | fc430          | 10.2.13.162  | NIC1: 224, NIC2: 2322 | BU IST Demo Workload      |
 | MOC-R4PAC10U31-S1C | fc430          | 10.2.13.163  | NIC1: 224, NIC2: 2322 | BU IST Demo Workload      |
-| MOC-R4PAC10U31-S1D | fc430          | 10.2.13.164  | NIC1: 219, NIC2: 2317 | Compliant Dev Infra Worker |
-| MOC-R4PAC10U31-S3A | fc430          | 10.2.13.165  | NIC1: 219, NIC2: 2317 | Compliant Dev Infra Worker |
-| MOC-R4PAC10U31-S3B | fc430          | 10.2.13.166  | NIC1: 219, NIC2: 2317 | Compliant Dev Infra Worker |
+| MOC-R4PAC10U31-S1D | fc430          | 10.2.13.164  | NIC1: 219, NIC2: 2317 | Available (was Compliant Dev Infra Worker) |
+| MOC-R4PAC10U31-S3A | fc430          | 10.2.13.165  | NIC1: 219, NIC2: 2317 | Available (was Compliant Dev Infra Worker) |
+| MOC-R4PAC10U31-S3B | fc430          | 10.2.13.166  | NIC1: 219, NIC2: 2317 | Available (was Compliant Dev Infra Worker) |
 | MOC-R4PAC10U31-S3C | fc430          | 10.2.13.167  |                       |                           |
 | MOC-R4PAC10U31-S3D | fc430          | 10.2.13.168  |                       |                           |
 | MOC-R4PAC10U29-S1  | fc830-nvme     | 10.2.13.151  | NIC1: 214, NIC2: 2312 | Staging Workload Compute  |

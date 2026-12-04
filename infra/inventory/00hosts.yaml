@@ -202,17 +202,28 @@ all:
                   bmc_addr: 10.3.10.116
             compliant_dev_infra_compute:
               vars:
+                # Lenovo ThinkSystem SD530, so XCC rather than iDRAC: the
+                # bmc_type: idrac above is the R440 controllers'. These three
+                # replaced the FC430s in MOC-R4PAC10U31 (oac-apps #337); the
+                # cluster has run on them alone since. The FC430s are still
+                # racked and their ports still carry 219/2317, so they are
+                # available rather than gone.
+                bmc_type: lenovo
+                # Kept for the controllers' sake. On the SD665s in
+                # compliant-dev-workload0 the XCC refused the hub's Let's
+                # Encrypt certificate and the ISO had to be mounted through
+                # the XCC web console instead; expect the same here.
                 boot_image_url: "http://10.2.0.82/boot/compliant-dev-infra-agent.x86_64.iso"
               hosts:
                 compliant-dev-infra-compute-0:
-                  node_name: MOC-R4PAC10U31-S1D
-                  bmc_addr: 10.2.13.164
+                  node_name: MOC-R4PCC06U03-N02
+                  bmc_addr: 10.2.22.62
                 compliant-dev-infra-compute-1:
-                  node_name: MOC-R4PAC10U31-S3A
-                  bmc_addr: 10.2.13.165
+                  node_name: MOC-R4PCC06U03-N03
+                  bmc_addr: 10.2.22.63
                 compliant-dev-infra-compute-2:
-                  node_name: MOC-R4PAC10U31-S3B
-                  bmc_addr: 10.2.13.166
+                  node_name: MOC-R4PCC06U03-N04
+                  bmc_addr: 10.2.22.64
         compliant_dev_workload0:
           vars:
             cluster: compliant-dev-workload0
