@@ -78,11 +78,11 @@ The networking for these nodes are configured through [MOC2-R4PCC06-SW-TORS-A](h
 | MOC-R4PCC06U09-N02 | sd530          | 10.2.22.92   |                       |                             |
 | MOC-R4PCC06U09-N03 | sd530          | 10.2.22.93   |                       |                             |
 | MOC-R4PCC06U09-N04 | sd530          | 10.2.22.94   |                       |                             |
-| MOC-R4PCC06U11-N01 | sd530          | 10.2.22.101  | NIC1: 220, NIC2: 2318 | Compliant Dev Workload0 Worker (claimed, not yet cabled) |
+| MOC-R4PCC06U11-N01 | sd530          | 10.2.22.101  | NIC1: 220, NIC2: 2318 | Compliant Dev Workload0 Worker |
 | MOC-R4PCC06U11-N02 | sd530          | 10.2.22.102  |                       |                             |
 | MOC-R4PCC06U11-N03 | sd530          | 10.2.22.103  |                       |                             |
 | MOC-R4PCC06U11-N04 | sd530          | 10.2.22.104  |                       |                             |
-| MOC-R4PCC06U13-N01 | sd530          | 10.2.22.111  |                       |                             |
+| MOC-R4PCC06U13-N01 | sd530          | 10.2.22.111  | NIC1: 220, NIC2: 2318 | Compliant Dev Workload0 Worker (switch ports claimed, not installed) |
 | MOC-R4PCC06U13-N02 | sd530          | 10.2.22.112  |                       |                             |
 | MOC-R4PCC06U13-N03 | sd530          | 10.2.22.113  |                       |                             |
 | MOC-R4PCC06U13-N04 | sd530          | 10.2.22.114  |                       |                             |
