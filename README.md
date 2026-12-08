@@ -99,17 +99,17 @@ We will deploy each cluster on a separate VLAN. We will implement appropriate fi
 The RHOSO cluster will provide the underlying hardware API through which we
 manage bare metal nodes and networking in the MOC 2.0 environment.
 
-### Open Accelerator Infra Cluster
+### Open Accelerator Hub Cluster
 
 | Description             | Machine type | Count |
 | ----------------------- | ------------ | ----- |
 | OpenShift control plane | fc430        | 3     |
 | OpenShift compute       | r440         | 3     |
 
-The OA infra cluster will run tooling (ACM, ArgoCD) for installing and managing
+The OA hub cluster will run tooling (ACM, ArgoCD) for installing and managing
 other clusters. It will host the control planes for clusters deployed using
-Hosted Control Planes. We're using the R440s for the infra nodes in order to
-provide NVME storage for the hosted `etcd` instances.
+Hosted Control Planes. We're using the R440s for the hub cluster's compute
+nodes in order to provide NVME storage for the hosted `etcd` instances.
 
 #### Special hardware requirements
 
