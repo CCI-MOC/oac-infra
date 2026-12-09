@@ -16,6 +16,7 @@
 | OAC Bare Metal 1    | 225     | 10.20.30.0/24 |
 | SE Prod Hub         | 226     | 10.20.32.0/23 |
 | SE Core             | 227     | 10.20.34.0/23 |
+| SE Staging Workload0 | 228     | 10.20.36.0/23 |
 | PureStorage Infra   | 2311    | 10.9.1.0/24   |
 | PureStorage Staging | 2312    | 10.9.2.0/24   |
 | PureStorage Prod    | 2313    | 10.9.8.0/22   |
@@ -25,6 +26,7 @@
 | PureStorage Compliant Dev Workload0 | 2318 | 10.9.12.0/24 |
 | PureStorage SE Prod Hub | 2323 | 10.9.17.0/24 |
 | PureStorage SE Core | 2324 | 10.9.18.0/24 |
+| PureStorage SE Staging Workload0 | 2325 | 10.9.19.0/24 |
 
 ### Other Networks
 
@@ -68,11 +70,11 @@ The networking for these nodes are configured through [MOC2-R4PCC06-SW-TORS-A](h
 | MOC-R4PCC06U03-N04 | sd530          | 10.2.22.64   | NIC1: 219, NIC2: 2317 | Compliant Dev Infra Worker   |
 | MOC-R4PCC06U05-N01 | sd530          | 10.2.22.71   | NIC1: 226, NIC2: 2323 | SE Prod Hub Worker          |
 | MOC-R4PCC06U05-N02 | sd530          | 10.2.22.72   |                       |                             |
-| MOC-R4PCC06U05-N03 | sd530          | 10.2.22.73   |                       |                             |
+| MOC-R4PCC06U05-N03 | sd530          | 10.2.22.73   | NIC1: 228, NIC2: 2325 | SE Staging Workload0 Worker |
 | MOC-R4PCC06U05-N04 | sd530          | 10.2.22.74   |                       |                             |
 | MOC-R4PCC06U07-N01 | sd530          | 10.2.22.81   | NIC1: 226, NIC2: 2323 | SE Prod Hub Worker          |
 | MOC-R4PCC06U07-N02 | sd530          | 10.2.22.82   |                       |                             |
-| MOC-R4PCC06U07-N03 | sd530          | 10.2.22.83   |                       |                             |
+| MOC-R4PCC06U07-N03 | sd530          | 10.2.22.83   | NIC1: 228, NIC2: 2325 | SE Staging Workload0 Worker |
 | MOC-R4PCC06U07-N04 | sd530          | 10.2.22.84   |                       |                             |
 | MOC-R4PCC06U09-N01 | sd530          | 10.2.22.91   | NIC1: 226, NIC2: 2323 | SE Prod Hub Worker          |
 | MOC-R4PCC06U09-N02 | sd530          | 10.2.22.92   |                       |                             |

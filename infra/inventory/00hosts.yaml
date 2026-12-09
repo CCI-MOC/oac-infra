@@ -324,6 +324,29 @@ all:
                 se-prod-hub-compute-4:
                   node_name: MOC-R4PCC06U09-N01
                   bmc_addr: 10.2.22.91
+        se_staging_workload0:
+          vars:
+            cluster: se-staging-workload0
+            bm_management: bmc
+            bmc_type: idrac
+          children:
+            se_staging_workload0_compute:
+              vars:
+                bmc_type: lenovo
+                virtual_media_method: redfish
+                #boot_image_url: "http://10.2.0.82/boot/fedora-coreos-45-wipe.iso"
+                boot_image_url: "http://10.2.0.82/boot/se-prod-hub-worker-agent-discovery.iso"
+              hosts:
+                se-staging-workload0-compute-0:
+                  node_name: MOC-R4PCC06U05-N03
+                  bmc_addr: 10.2.22.73 
+                  mac_addr: 0c:42:a1:5f:a6:00 
+                  resource_class: lenovo-sd530
+                se-staging-workload0-compute-1:
+                  node_name: MOC-R4PCC06U07-N03
+                  bmc_addr: 10.2.22.83
+                  mac_addr: 0c:42:a1:5f:a3:5c
+                  resource_class: lenovo-sd530
         se_core:
           vars:
             cluster: core
