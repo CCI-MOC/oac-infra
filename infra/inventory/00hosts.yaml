@@ -326,7 +326,7 @@ all:
                   bmc_addr: 10.2.22.91
         se_staging_workload0:
           vars:
-            cluster: workload0-staging
+            cluster: se-staging-workload0
             bm_management: bmc
             bmc_type: idrac
           children:
