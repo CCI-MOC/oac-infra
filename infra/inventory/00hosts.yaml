@@ -292,7 +292,9 @@ all:
           children:
             se_prod_hub_controller:
               vars:
-                boot_image_url: "http://10.2.0.82/boot/discovery-r440.iso"
+                #boot_image_url: "http://10.2.0.82/boot/fedora-coreos-45-wipe.iso"
+                #boot_image_url: "http://10.2.0.82/boot/discovery-r440.iso"
+                boot_image_url: "http://10.2.0.82/boot/se-prod-hub-agent.x86_64.iso"
               hosts:
                 se-prod-hub-control-0:
                   node_name: MOC-R440-U18
@@ -307,14 +309,16 @@ all:
               vars:
                 bmc_type: lenovo
                 virtual_media_method: redfish
-                boot_image_url: "http://10.2.0.82/boot/discovery-a100.iso"
+                #boot_image_url: "http://10.2.0.82/boot/fedora-coreos-45-wipe.iso"
+                #boot_image_url: "http://10.2.0.82/boot/discovery-a100.iso"
+                boot_image_url: "http://10.2.0.82/boot/se-prod-hub-agent.x86_64.iso"
               hosts:
                 se-prod-hub-compute-0:
                   node_name: MOC-R4PCC06U01-N02
                   bmc_addr: 10.2.22.52
                 se-prod-hub-compute-1:
-                  node_name: MOC-R4PCC06U03-N01
-                  bmc_addr: 10.2.22.61
+                  node_name: MOC-R4PCC06U11-N02
+                  bmc_addr: 10.2.22.102
                 se-prod-hub-compute-2:
                   node_name: MOC-R4PCC06U05-N01
                   bmc_addr: 10.2.22.71

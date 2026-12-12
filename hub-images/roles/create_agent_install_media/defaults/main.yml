@@ -14,3 +14,7 @@ workers: []
 # by 98-master-var-lib-etcd. false leaves etcd on the install disk, so it is
 # covered by the root disk's encryption and needs no etcd WWNs.
 etcd_disk: true
+# /dev/disk/by-id prefix for etcd and lvms disks. SATA/SAS drives use 'wwn',
+# NVMe drives with eui identifiers use 'nvme'.
+etcd_disk_id_prefix: wwn
+lvms_disk_id_prefix: wwn

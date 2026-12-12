@@ -1,0 +1,81 @@
+---
+cluster_domain_name: hub
+base_domain: se.massopen.cloud
+
+# Control plane: three R440s; install drive on sda, etcd drive on nvme
+
+# host info for MOC-R440-U18
+master1_hostname: "moc-r440-u18"
+master1_ip: "10.20.32.25"
+master1_mac: "b4:96:91:22:b3:f4"
+master1_install_drive_serial: "PHYM81210056480BGN"
+master1_etcd_drive_wwn: "eui.000000000000000075a0004490e51c01"
+
+# host info for MOC-R440-U19
+master2_hostname: "moc-r440-u19"
+master2_ip: "10.20.32.26"
+master2_mac: "b4:96:91:4c:b7:b0"
+master2_install_drive_serial: "007c1b64a67a95b12a00b1d372f098cd"
+master2_etcd_drive_wwn: "eui.000000000000000075a00012af471c01"
+
+# host info for MOC-R440-U20
+master3_hostname: "moc-r440-u20"
+master3_ip: "10.20.32.27"
+master3_mac: "b4:96:91:22:b4:f8"
+master3_install_drive_serial: "002cb4cd20f928bc2a00ab0b59604609"
+master3_etcd_drive_wwn: "eui.000000000000000075a00031aee51c01"
+
+# workers: five SD430s; install drive on sda, lvms on sdb
+workers:
+  - hostname: "moc-r4pcc06u01-n02"
+    ip: "10.20.32.20"
+    mac: "0c:42:a1:5f:a8:54"
+    install_drive_serial: "9eb3faf4a6e50010"
+    lvms_drive_wwn: "0x500a07511b73c0fd"
+  - hostname: "moc-r4pcc06u11-n02"
+    ip: "10.20.32.28"
+    mac: "0c:42:a1:5f:b1:a0"
+    install_drive_serial: "ce5c7b4481af0010"
+    lvms_drive_wwn: "0x55cd2e404c17bddc"
+  - hostname: "moc-r4pcc06u05-n01"
+    ip: "10.20.32.21"
+    mac: "0c:42:a1:5f:a7:4c"
+    install_drive_serial: "bfa44c9ff5750010"
+    lvms_drive_wwn: "0x55cd2e404b45a0e9"
+  - hostname: "moc-r4pcc06u07-n01"
+    ip: "10.20.32.23"
+    mac: "0c:42:a1:5f:a1:24"
+    install_drive_serial: "1ecb51ab73530010"
+    lvms_drive_wwn: "0x55cd2e404c1fb6c1"
+  - hostname: "moc-r4pcc06u09-n01"
+    ip: "10.20.32.22"
+    mac: "0c:42:a1:5f:b2:b4"
+    install_drive_serial: "5cf5144ac93e0010"
+    lvms_drive_wwn: "0x55cd2e404c02e819"
+
+machine_network: 10.20.32.0/23
+rendezvous_ip: 10.20.32.25
+gateway_ip: 10.20.32.1
+dns_ip: 8.8.8.8
+cluster_network: 10.128.0.0/14
+svc_network: 172.30.0.0/16
+
+ntp: us.pool.ntp.org
+
+api_ip: 10.20.33.11
+ingress_ip: 10.20.33.12
+
+fips_enabled: true
+etcd_disk_id_prefix: nvme
+diskencryption_mode: tang
+tang_servers:
+  - url: "http://tang1.se.massopen.cloud:80"
+    thumbprint: "_2pJC8ZsGUbk4zWEpIzlWAMLsADGNQuoeE0STcE0xMw"
+  - url: "http://tang2.se.massopen.cloud:80"
+    thumbprint: "Jn4FQfqC2ZQGz2MIku_PPwq0_ijCz2Nxo-r8VPk7ePw"
+  - url: "http://tang3.se.massopen.cloud:80"
+    thumbprint: "JV_-Olpko5huWFUPddWLw5ZD0GQA0Gf-GwRYdLGAo-0"
+
+# Public key -- not sensitive, safe to track in plain YAML.
+ssh_public_key: >-
+  {{ lookup("ansible.builtin.file", [playbook_dir, "credentials", "se-prod-hub", "se-prod-hub-key.pub"]|join("/")) }}

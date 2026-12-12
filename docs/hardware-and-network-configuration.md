@@ -64,7 +64,7 @@ The networking for these nodes are configured through [MOC2-R4PCC06-SW-TORS-A](h
 | MOC-R4PCC06U01-N02 | sd530          | 10.2.22.52   | NIC1: 226, NIC2: 2323 | SE Prod Hub Worker          |
 | MOC-R4PCC06U01-N03 | sd530          | 10.2.22.53   | NIC1: 227             | SE Prod Tang (temp)         |
 | MOC-R4PCC06U01-N04 | sd530          | 10.2.22.54   |                       |                             |
-| MOC-R4PCC06U03-N01 | sd530          | 10.2.22.61   | NIC1: 226, NIC2: 2323 | SE Prod Hub Worker          |
+| MOC-R4PCC06U03-N01 | sd530          | 10.2.22.61   |                       | Bad Disk                    |
 | MOC-R4PCC06U03-N02 | sd530          | 10.2.22.62   | NIC1: 219, NIC2: 2317 | Compliant Dev Infra Worker   |
 | MOC-R4PCC06U03-N03 | sd530          | 10.2.22.63   | NIC1: 219, NIC2: 2317 | Compliant Dev Infra Worker   |
 | MOC-R4PCC06U03-N04 | sd530          | 10.2.22.64   | NIC1: 219, NIC2: 2317 | Compliant Dev Infra Worker   |
@@ -81,7 +81,7 @@ The networking for these nodes are configured through [MOC2-R4PCC06-SW-TORS-A](h
 | MOC-R4PCC06U09-N03 | sd530          | 10.2.22.93   |                       |                             |
 | MOC-R4PCC06U09-N04 | sd530          | 10.2.22.94   |                       |                             |
 | MOC-R4PCC06U11-N01 | sd530          | 10.2.22.101  | NIC1: 220, NIC2: 2318 | Compliant Dev Workload0 Worker |
-| MOC-R4PCC06U11-N02 | sd530          | 10.2.22.102  |                       |                             |
+| MOC-R4PCC06U11-N02 | sd530          | 10.2.22.102  | NIC1: 226, NIC2: 2323 | SE Prod Hub Worker          |
 | MOC-R4PCC06U11-N03 | sd530          | 10.2.22.103  |                       |                             |
 | MOC-R4PCC06U11-N04 | sd530          | 10.2.22.104  |                       |                             |
 | MOC-R4PCC06U13-N01 | sd530          | 10.2.22.111  | NIC1: 220, NIC2: 2318 | Compliant Dev Workload0 Worker (switch ports claimed, not installed) |
