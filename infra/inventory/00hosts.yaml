@@ -351,6 +351,27 @@ all:
                   bmc_addr: 10.2.22.83
                   mac_addr: 0c:42:a1:5f:a3:5c
                   resource_class: lenovo-sd530
+        se_prod_workload0:
+          vars:
+            cluster: se-prod-workload0
+            bm_management: bmc
+            bmc_type: idrac
+          children:
+            se_prod_workload0_compute:
+              vars:
+                bmc_type: lenovo
+                virtual_media_method: redfish
+                boot_image_url: "http://10.2.0.82/boot/se-prod-hub-worker-agent-discovery.iso"
+              hosts:
+                # mac_addr is added after discovery; update-agents.yaml needs it
+                se-prod-workload0-compute-0:
+                  node_name: MOC-R4PCC06U15-N01
+                  bmc_addr: 10.2.22.121
+                  resource_class: lenovo-sd530
+                se-prod-workload0-compute-1:
+                  node_name: MOC-R4PCC06U17-N01
+                  bmc_addr: 10.2.22.131
+                  resource_class: lenovo-sd530
         se_core:
           vars:
             cluster: core
