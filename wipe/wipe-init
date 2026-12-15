@@ -1,0 +1,81 @@
+#!/bin/sh
+
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev
+mkdir -p /dev/pts /run
+mount -t devpts devpts /dev/pts
+mount -t tmpfs tmpfs /run
+
+if [ -x /usr/lib/systemd/systemd-udevd ]; then
+  /usr/lib/systemd/systemd-udevd --daemon
+elif [ -x /sbin/udevd ]; then
+  /sbin/udevd --daemon
+fi
+
+udevadm trigger --type=subsystems --action=add
+udevadm trigger --type=devices --action=add
+udevadm settle --timeout=30
+
+hostname=$(cat /sys/devices/virtual/dmi/id/product_serial 2>/dev/null)
+[ -z "$hostname" ] && hostname="unknown"
+
+clear
+
+printf '\n'
+printf '========================================\n'
+printf '  DISK WIPE — %s\n' "$hostname"
+printf '  %s\n' "$(date -u)"
+printf '========================================\n'
+printf '\n'
+printf '== BEFORE WIPE\n'
+lsblk -d -o NAME,SIZE,MODEL,SERIAL
+printf '\n'
+
+disks=$(lsblk -dn -o NAME -e 7,11)
+count=$(echo "$disks" | wc -w)
+
+if [ "$count" -eq 0 ]; then
+  printf 'No disks found. Nothing to wipe.\n'
+  printf 'Dropping to shell. Type "poweroff" to shut down.\n'
+  while true; do setsid busybox cttyhack /bin/sh; done
+fi
+
+printf 'Press Enter to wipe %d disk(s), or type "poweroff" to abort: ' "$count"
+read -r confirm
+if [ -n "$confirm" ]; then
+  printf 'Aborted.\n'
+  printf 'Dropping to shell. Type "poweroff" to shut down.\n'
+  while true; do setsid busybox cttyhack /bin/sh; done
+fi
+printf '\n'
+
+for d in $disks; do
+  printf 'Wiping /dev/%s ...\n' "$d"
+  wipefs -a -f "/dev/$d" 2>&1
+  blkdiscard -f "/dev/$d" 2>&1 && printf '  wiped and discarded /dev/%s\n' "$d" \
+    || printf '  wipefs done, blkdiscard not supported on /dev/%s (HDD?)\n' "$d"
+done
+
+printf '\n'
+printf '== AFTER WIPE\n'
+lsblk -d -o NAME,SIZE,MODEL,SERIAL
+printf '\n'
+
+for d in $disks; do
+  sigs=$(wipefs "/dev/$d" 2>/dev/null | tail -n +2 | wc -l | tr -d ' ')
+  printf '/dev/%s signatures: %s found\n' "$d" "$sigs"
+done
+
+printf '\n'
+printf '========================================\n'
+printf '  WIPE COMPLETE — %s\n' "$hostname"
+printf '  %s\n' "$(date -u)"
+printf '========================================\n'
+printf '\n'
+printf 'Screenshot this screen for the record.\n'
+printf 'Type "poweroff" to shut down.\n'
+
+while true; do
+  setsid busybox cttyhack /bin/sh
+done

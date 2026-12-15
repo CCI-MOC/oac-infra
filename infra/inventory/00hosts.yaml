@@ -370,6 +370,16 @@ all:
                 core-control-2:
                   node_name: MOC-R440-U36
                   bmc_addr: 10.3.10.136
+        se_wipe_test:
+          vars:
+            bm_management: bmc
+            bmc_type: lenovo
+            virtual_media_method: redfish
+            boot_image_url: "http://10.2.0.82/boot/wipe.iso"
+          hosts:
+            se-wipe-test-0:
+              node_name: MOC-R4PCC06U19-N04
+              bmc_addr: 10.2.22.144
     bu_ist_demo_clusters:
       children:
         bu_ist_demo_infra:
