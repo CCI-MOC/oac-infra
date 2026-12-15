@@ -17,6 +17,7 @@
 | SE Prod Hub         | 226     | 10.20.32.0/23 |
 | SE Core             | 227     | 10.20.34.0/23 |
 | SE Staging Workload0 | 228     | 10.20.36.0/23 |
+| SE Prod Workload0   | 229     | 10.20.38.0/23 |
 | PureStorage Infra   | 2311    | 10.9.1.0/24   |
 | PureStorage Staging | 2312    | 10.9.2.0/24   |
 | PureStorage Prod    | 2313    | 10.9.8.0/22   |
@@ -27,6 +28,8 @@
 | PureStorage SE Prod Hub | 2323 | 10.9.17.0/24 |
 | PureStorage SE Core | 2324 | 10.9.18.0/24 |
 | PureStorage SE Staging Workload0 | 2325 | 10.9.19.0/24 |
+| PureStorage SE Prod Workload0 NFS | 2326 | 10.9.20.0/24 |
+| PureStorage SE Prod Workload0 Object | 2327 | 10.9.21.0/24 |
 
 ### Other Networks
 
@@ -88,11 +91,11 @@ The networking for these nodes are configured through [MOC2-R4PCC06-SW-TORS-A](h
 | MOC-R4PCC06U13-N02 | sd530          | 10.2.22.112  |                       |                             |
 | MOC-R4PCC06U13-N03 | sd530          | 10.2.22.113  |                       |                             |
 | MOC-R4PCC06U13-N04 | sd530          | 10.2.22.114  |                       |                             |
-| MOC-R4PCC06U15-N01 | sd530          | 10.2.22.121  |                       |                             |
+| MOC-R4PCC06U15-N01 | sd530          | 10.2.22.121  | NIC1: 229, NIC2: 2326 untagged + 2327 tagged | SE Prod Workload0 Worker |
 | MOC-R4PCC06U15-N02 | sd530          | 10.2.22.122  |                       |                             |
 | MOC-R4PCC06U15-N03 | sd530          | 10.2.22.123  |                       |                             |
 | MOC-R4PCC06U15-N04 | sd530          | 10.2.22.124  |                       |                             |
-| MOC-R4PCC06U17-N01 | sd530          | 10.2.22.131  |                       |                             |
+| MOC-R4PCC06U17-N01 | sd530          | 10.2.22.131  | NIC1: 229, NIC2: 2326 untagged + 2327 tagged | SE Prod Workload0 Worker |
 | MOC-R4PCC06U17-N02 | sd530          | 10.2.22.132  |                       |                             |
 | MOC-R4PCC06U17-N03 | sd530          | 10.2.22.133  |                       |                             |
 | MOC-R4PCC06U17-N04 | sd530          | 10.2.22.134  |                       |                             |
