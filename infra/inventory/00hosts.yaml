@@ -366,17 +366,13 @@ all:
                 se-prod-workload0-compute-0:
                   node_name: MOC-R4PCC06U15-N01
                   bmc_addr: 10.2.22.121
+                  mac_addr: 10:70:fd:cc:96:f7
                   resource_class: lenovo-sd530
-                  # TODO: add mac_addr once discovery reports it. BMC-managed
-                  # nodes are not auto-discovered, so update-agents.yaml needs
-                  # it set here; boot-image.yaml does not.
                 se-prod-workload0-compute-1:
                   node_name: MOC-R4PCC06U17-N01
                   bmc_addr: 10.2.22.131
+                  mac_addr: 10:70:fd:cc:9c:f7
                   resource_class: lenovo-sd530
-                  # TODO: add mac_addr once discovery reports it. BMC-managed
-                  # nodes are not auto-discovered, so update-agents.yaml needs
-                  # it set here; boot-image.yaml does not.
         se_core:
           vars:
             cluster: core
