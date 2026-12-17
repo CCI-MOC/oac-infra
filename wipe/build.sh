@@ -38,7 +38,6 @@ command -v busybox &>/dev/null || missing+=("busybox")
 [[ -f /usr/share/syslinux/isolinux.bin ]] || missing+=("syslinux")
 [[ -d /usr/lib/grub/x86_64-efi ]] || missing+=("grub2-efi-x64-modules")
 command -v wipefs &>/dev/null || missing+=("util-linux")
-command -v blkdiscard &>/dev/null || missing+=("util-linux")
 
 if [[ ${#missing[@]} -gt 0 ]]; then
   echo "ERROR: Missing packages: ${missing[*]}"
@@ -72,13 +71,13 @@ INITRD="${WORK_DIR}/initrd.img"
 
 chmod 755 "${SCRIPT_DIR}/wipe-init"
 
-# wipefs and blkdiscard are statically-ish linked on most distros, but
+# wipefs and dd are statically-ish linked on most distros, but
 # pull them from the host so the versions match the kernel.
 dracut \
   --no-hostonly \
   --force \
   --modules "base udev-rules" \
-  --install "lsblk lspci sh cat ip busybox mount umount mkdir printf udevadm poweroff reboot sleep setsid wipefs blkdiscard date wc tail tr" \
+  --install "lsblk lspci sh cat ip busybox mount umount mkdir printf udevadm poweroff reboot sleep setsid wipefs dd date wc tail tr" \
   --add-drivers "ahci nvme megaraid_sas mpt3sas sd_mod sr_mod virtio_blk virtio_scsi e1000 e1000e igb ixgbe i40e ice mlx5_core tg3 bnx2 bnx2x bnxt_en virtio_net" \
   --include "${SCRIPT_DIR}/wipe-init" /usr/bin/wipe-init \
   --include "${SCRIPT_DIR}/../discovery/clear" /usr/bin/clear \

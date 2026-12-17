@@ -1,5 +1,8 @@
 #!/bin/sh
 
+# rdinit starts with no PATH worth the name; wipefs lives in /usr/sbin.
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
 mount -t proc proc /proc
 mount -t sysfs sysfs /sys
 mount -t devtmpfs devtmpfs /dev
@@ -19,6 +22,14 @@ udevadm settle --timeout=30
 
 hostname=$(cat /sys/devices/virtual/dmi/id/product_serial 2>/dev/null)
 [ -z "$hostname" ] && hostname="unknown"
+
+# A missing tool must stop the wipe, not scroll past and carry on.
+for t in lsblk wipefs dd tr wc; do
+  command -v "$t" >/dev/null || {
+    printf 'FATAL: %s is not in this image. Nothing was wiped.\n' "$t"
+    while true; do setsid busybox cttyhack /bin/sh; done
+  }
+done
 
 clear
 
@@ -50,11 +61,36 @@ if [ -n "$confirm" ]; then
 fi
 printf '\n'
 
+# NIST 800-88 Clear: overwrite every addressable block with zeros, then
+# read it all back and fail the disk if any byte is not zero. The method
+# is read from the kernel command line (wipe_method=clear, the default)
+# so a stronger one can replace it without touching the rest.
+method=clear
+for w in $(cat /proc/cmdline); do
+  case "$w" in wipe_method=*) method=${w#wipe_method=} ;; esac
+done
+if [ "$method" != clear ]; then
+  printf 'Unknown wipe_method "%s"; only "clear" exists. Stopping.\n' "$method"
+  while true; do setsid busybox cttyhack /bin/sh; done
+fi
+
+failed=0
 for d in $disks; do
-  printf 'Wiping /dev/%s ...\n' "$d"
+  serial=$(lsblk -dn -o SERIAL "/dev/$d" | tr -d ' ')
+  printf 'Clearing /dev/%s (serial %s) ...\n' "$d" "${serial:-none}"
   wipefs -a -f "/dev/$d" 2>&1
-  blkdiscard -f "/dev/$d" 2>&1 && printf '  wiped and discarded /dev/%s\n' "$d" \
-    || printf '  wipefs done, blkdiscard not supported on /dev/%s (HDD?)\n' "$d"
+  # dd stops with "No space left" at the end of the device; that is the
+  # expected end of the overwrite, so its exit status is not used.
+  dd if=/dev/zero of="/dev/$d" bs=4M conv=fsync 2>&1 | tail -n 1
+  nonzero=$(dd if="/dev/$d" bs=4M 2>/dev/null | tr -d '\000' | wc -c)
+  if [ "$nonzero" -eq 0 ]; then
+    result=PASS
+  else
+    result=FAIL
+    failed=1
+  fi
+  printf 'RECORD disk=%s serial=%s method=%s nonzero_bytes=%s result=%s time=%s\n' \
+    "$d" "${serial:-none}" "$method" "$nonzero" "$result" "$(date -u +%FT%TZ)"
 done
 
 printf '\n'
@@ -69,7 +105,11 @@ done
 
 printf '\n'
 printf '========================================\n'
-printf '  WIPE COMPLETE — %s\n' "$hostname"
+if [ "$failed" -eq 0 ]; then
+  printf '  WIPE COMPLETE (all disks PASS) — %s\n' "$hostname"
+else
+  printf '  WIPE FAILED (see RECORD lines) — %s\n' "$hostname"
+fi
 printf '  %s\n' "$(date -u)"
 printf '========================================\n'
 printf '\n'
