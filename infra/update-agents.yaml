@@ -3,6 +3,8 @@
   tasks:
     - name: Test kubernetes connectivity
       ansible.builtin.command: oc -n {{ inventory_namespace }} get infraenv {{ inventory_name }}
+      changed_when: false
+      check_mode: false
 
 - hosts: all
   connection: local
@@ -23,18 +25,33 @@
           ansible.builtin.set_fact:
             mac_addr: "{{ (node_network_out.stdout|from_json)[0]['MAC Address'] }}"
 
+    # A host with a mac_addr (set above for OpenStack, or in the inventory) is
+    # matched by MAC. Otherwise by BMC address: every Agent's inventory records
+    # the bmcAddress it was booted from, and every host here has a bmc_addr, so
+    # nothing has to be looked up per node.
+    - name: Say how the agent is found
+      ansible.builtin.assert:
+        that: mac_addr is defined or bmc_addr is defined
+        fail_msg: "{{ inventory_hostname }} has neither mac_addr nor bmc_addr to find its agent by"
+        quiet: true
+
     - ansible.builtin.debug:
-        msg: "Looking for agent matching {{ mac_addr }}"
+        msg: "Looking for agent matching {{ ('MAC ' ~ mac_addr) if mac_addr is defined else ('BMC address ' ~ bmc_addr) }}"
 
     - name: Get list of agents
       ansible.builtin.command: oc -n {{ inventory_namespace }} get agent -o json
       register: agents_out
+      changed_when: false
+      check_mode: false
 
     - name: Find matching agent
       ansible.builtin.set_fact:
         matched_agent: >-
-          {{ (agents_out.stdout|from_json) | json_query("items[?contains(status.inventory.interfaces[*].macAddress, '%s')]" % mac_addr) }}
-   
+          {{ (agents_out.stdout|from_json) | json_query(
+               ("items[?contains(status.inventory.interfaces[*].macAddress, '%s')]" % mac_addr)
+               if mac_addr is defined else
+               ("items[?status.inventory.bmcAddress == '%s']" % bmc_addr)) }}
+
     - ansible.builtin.debug:
         msg: "{{ matched_agent[0].metadata.name }}"
       when: matched_agent|length>0
