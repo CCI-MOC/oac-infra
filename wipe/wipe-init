@@ -1,5 +1,8 @@
 #!/bin/sh
 
+# rdinit starts with no PATH worth the name; wipefs lives in /usr/sbin.
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
 mount -t proc proc /proc
 mount -t sysfs sysfs /sys
 mount -t devtmpfs devtmpfs /dev
@@ -19,6 +22,14 @@ udevadm settle --timeout=30
 
 hostname=$(cat /sys/devices/virtual/dmi/id/product_serial 2>/dev/null)
 [ -z "$hostname" ] && hostname="unknown"
+
+# A missing tool must stop the wipe, not scroll past and carry on.
+for t in lsblk wipefs dd tr wc; do
+  command -v "$t" >/dev/null || {
+    printf 'FATAL: %s is not in this image. Nothing was wiped.\n' "$t"
+    while true; do setsid busybox cttyhack /bin/sh; done
+  }
+done
 
 clear
 
