@@ -77,6 +77,10 @@ api_ip: 10.20.19.11
 ingress_ip: 10.20.19.12
 
 fips_enabled: true
+
+# USBGuard in the install manifests, so it is not a separate step (with its
+# own reboot of every node) after the install.
+usbguard_enable: true
 # Network-bound disk encryption (MOC-issues #672): root disks, and the
 # masters' etcd disks, unlock through Tang. No TPM: the R440s' are faulty
 # (#670) and the FC430s have none. Thumbprint from tang-show-keys on the server.

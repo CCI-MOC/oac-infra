@@ -66,6 +66,10 @@ api_ip: 10.20.33.11
 ingress_ip: 10.20.33.12
 
 fips_enabled: true
+
+# USBGuard in the install manifests, so it is not a separate step (with its
+# own reboot of every node) after the install.
+usbguard_enable: true
 etcd_disk_id_prefix: nvme
 diskencryption_mode: tang
 tang_servers:
