@@ -86,6 +86,20 @@
     mode: '0644'
     src: 98-worker-lvms-disk.j2
 
+- name: Ship the USBGuard MachineConfigs
+  # The same two files as oac-apps bootstrap/machineconfigs/, byte for byte.
+  # Applied after the install they cost a reboot of every node; in the install
+  # manifests they cost none. Each is a oneshot unit that enables usbguard at
+  # boot once the extension is on the node, so it does nothing until then.
+  when: usbguard_enable | bool
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ work_dir }}/openshift/{{ item }}"
+    mode: '0644'
+  loop:
+    - 99-master-usbguard-enable.yaml
+    - 99-worker-usbguard-enable.yaml
+
 - name: Create rendered manifests backup directory
   ansible.builtin.file:
     path: "{{ rendered_manifests_dir }}"

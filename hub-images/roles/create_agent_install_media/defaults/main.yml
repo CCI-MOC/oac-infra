@@ -18,3 +18,7 @@ etcd_disk: true
 # NVMe drives with eui identifiers use 'nvme'.
 etcd_disk_id_prefix: wwn
 lvms_disk_id_prefix: wwn
+
+# Put the two USBGuard MachineConfigs in the install manifests (compliant
+# hubs). Off by default: the other hubs have not asked for USBGuard.
+usbguard_enable: false
