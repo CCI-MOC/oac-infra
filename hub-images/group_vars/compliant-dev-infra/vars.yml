@@ -63,6 +63,13 @@ workers:
     mac: "0c:42:a1:5f:a7:50"
     install_drive_serial: "2934C038"
     lvms_drive_wwn: "0x500a07512934bee0"
+  # MOC-R4PCC06U19-N02 (XCC 10.2.22.142, service tag J1026RCW). A test
+  # worker for the runbook's section 13; remove it when the test ends.
+  - hostname: "moc-r4pcc06u19-n02"
+    ip: "10.20.18.129"
+    mac: "10:70:fd:cc:9f:26"
+    install_drive_serial: "32DA979B"
+    lvms_drive_wwn: "0x500a075132da97ef"
 
 machine_network: 10.20.18.0/23
 rendezvous_ip: 10.20.18.23
