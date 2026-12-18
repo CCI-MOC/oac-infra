@@ -100,7 +100,7 @@ The networking for these nodes are configured through [MOC2-R4PCC06-SW-TORS-A](h
 | MOC-R4PCC06U17-N03 | sd530          | 10.2.22.133  |                       |                             |
 | MOC-R4PCC06U17-N04 | sd530          | 10.2.22.134  |                       |                             |
 | MOC-R4PCC06U19-N01 | sd530          | 10.2.22.141  |                       |                             |
-| MOC-R4PCC06U19-N02 | sd530          | 10.2.22.142  | NIC3: 219, NIC4: 2317 | Compliant Dev Infra Test Worker |
+| MOC-R4PCC06U19-N02 | sd530          | 10.2.22.142  |                       |                             |
 | MOC-R4PCC06U19-N03 | sd530          | 10.2.22.143  |                       |                             |
 | MOC-R4PCC06U19-N04 | sd530          | 10.2.22.144  |                       |                             |
 | MOC-R4PCC06U21-N01 | sd530          | 10.2.22.151  |                       | DOWN FOR NOW                |
