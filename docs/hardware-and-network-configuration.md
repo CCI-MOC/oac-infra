@@ -18,6 +18,10 @@
 | SE Core             | 227     | 10.20.34.0/23 |
 | SE Staging Workload0 | 228     | 10.20.36.0/23 |
 | SE Prod Workload0   | 229     | 10.20.38.0/23 |
+| Prod Workload RDMA 1 | 230    | 10.20.40.0/24 |
+| Prod Workload RDMA 2 | 231    | 10.20.41.0/24 |
+| Prod Workload RDMA 3 | 232    | 10.20.42.0/24 |
+| Prod Workload RDMA 4 | 233    | 10.20.43.0/24 |
 | PureStorage Infra   | 2311    | 10.9.1.0/24   |
 | PureStorage Staging | 2312    | 10.9.2.0/24   |
 | PureStorage Prod    | 2313    | 10.9.8.0/22   |
@@ -120,8 +124,8 @@ The networking for these nodes are configured through [MOC2-R4PCC06-SW-TORS-A](h
 
 |    Node Name    | Resource Class | IPMI Address |      Networking       | Purpose                  |
 | ----------------| -------------- | ------------ | --------------------- | ------------------------ |
-| MOC-R8PAC23U26  | a100           | 10.2.18.126  | NIC1: 216, NIC2: 2313 | Prod Workload Compute    |
-| MOC-R8PAC23U31  | a100           | 10.2.18.131  | NIC1: 216, NIC2: 2313 | Prod Workload Compute    |
+| MOC-R8PAC23U26  | a100           | 10.2.18.126  | NIC1: 216, NIC2: 2313 | Available (was Prod Workload Compute) |
+| MOC-R8PAC23U31  | a100           | 10.2.18.131  | NIC1: 216, NIC2: 2313 | Available (was Prod Workload Compute) |
 
 ### H100s
 
@@ -130,14 +134,17 @@ The networking for these nodes are configured through [MOC2-R4PCC06-SW-TORS-A](h
 | MOC-R4PCC02U10  | h100           | 10.2.19.110  | NIC1: 224, NIC2: 2322 | BU IST Demo Workload0 GPU |
 | MOC-R4PCC02U15  | h100           | 10.2.19.115  | NIC1: 220, NIC2: 2318 | Compliant Dev Workload0 GPU |
 | MOC-R4PCC02U16  | h100           | 10.2.19.116  | NIC1: 220, NIC2: 2318 | Compliant Dev Workload0 GPU |
-| MOC-R4PCC02U30  | h100           | 10.2.19.130  | NIC1: 216, NIC2: 2313 | Prod Workload Compute    |
+| MOC-R4PCC02U30  | h100           | 10.2.19.130  | NIC1: 230, NIC2: 231, NIC3: 232, NIC4: 233, Onboard: 216 untagged + 2313 tagged | Prod Workload Compute |
+| MOC-R4PCC02U31  | h100           | 10.2.19.131  | NIC1: 230, NIC2: 231, NIC3: 232, NIC4: 233, Onboard: 216 untagged + 2313 tagged | Prod Workload Compute |
 | MOC-R4PCC02U32  | h100           | 10.2.19.132  | NIC1: 225             | OAC Bare Metal           |
 | MOC-R4PCC02U37  | h100           | 10.2.19.137  | NIC1: 224, NIC2: 2322 | BU IST Demo Workload0 GPU |
 | MOC-R4PCC04U03  | h100           | 10.2.20.103  | NIC1: 225             | OAC Bare Metal           |
-| MOC-R4PCC04U09  | h100           | 10.2.20.109  | NIC1: 216, NIC2: 2313 | Prod Workload Compute    |
-| MOC-R4PCC04U11  | h100           | 10.2.20.111  | NIC1: 216, NIC2: 2313 | Prod Workload Compute    |
-| MOC-R4PCC04U12  | h100           | 10.2.20.112  | NIC1: 216, NIC2: 2313 | Prod Workload Compute    |
-| MOC-R4PCC04U16  | h100           | 10.2.20.116  | NIC1: 216, NIC2: 2313 | Prod Workload Compute    |
+| MOC-R4PCC04U04  | h100           | 10.2.20.104  | NIC1: 230, NIC2: 231, NIC3: 232, NIC4: 233, Onboard: 216 untagged + 2313 tagged | Prod Workload Compute |
+| MOC-R4PCC04U06  | h100           | 10.2.20.106  | NIC1: 230, NIC2: 231, NIC3: 232, NIC4: 233, Onboard: 216 untagged + 2313 tagged | Prod Workload Compute |
+| MOC-R4PCC04U09  | h100           | 10.2.20.109  | NIC1: 230, NIC2: 231, NIC3: 232, NIC4: 233, Onboard: 216 untagged + 2313 tagged | Prod Workload Compute |
+| MOC-R4PCC04U11  | h100           | 10.2.20.111  | NIC1: 230, NIC2: 231, NIC3: 232, NIC4: 233, Onboard: 216 untagged + 2313 tagged | Prod Workload Compute |
+| MOC-R4PCC04U12  | h100           | 10.2.20.112  | NIC1: 230, NIC2: 231, NIC3: 232, NIC4: 233, Onboard: 216 untagged + 2313 tagged | Prod Workload Compute |
+| MOC-R4PCC04U16  | h100           | 10.2.20.116  | NIC1: 230, NIC2: 231, NIC3: 232, NIC4: 233, Onboard: 216 untagged + 2313 tagged | Prod Workload Compute |
 
 ###  Rack R4PAC10
 
