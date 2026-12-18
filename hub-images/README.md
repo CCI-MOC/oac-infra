@@ -9,6 +9,14 @@ Ansible playbook and role for generating OpenShift agent-based installer boot me
 - SSH keypair in `credentials/<cluster-name>/`
 - Pull secret in `group_vars/<cluster-name>/secrets.yml`
 
+## Adding a worker to a running hub
+
+Adding a worker to `group_vars/<hub>/vars.yml` does not change the cluster:
+its LVM disk stays blank until `98-worker-lvms-disk` is rendered and applied
+again. `KUBECONFIG=<hub> ./render-lvms-disk-mc.py <hub>` shows the diff
+against the live MachineConfig, and `--apply` applies it. Applying reboots
+every worker, one at a time.
+
 ## On the FIPS build host (FIPS hubs)
 
 FIPS clusters' boot media can only be made on a host in FIPS mode:
