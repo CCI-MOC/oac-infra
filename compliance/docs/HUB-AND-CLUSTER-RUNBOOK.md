@@ -574,7 +574,7 @@ Three ApplicationSets then do the work, all gated on the marker:
 
 | ApplicationSet | Deploys | Apps named |
 |---|---|---|
-| `hub-components-compliance` | the hub's own components, plus file integrity | `hub-<component>` |
+| `hub-components-compliance` | the hub's own compliance components, plus file integrity. etcd-backup is not one of them: it is in the stock `hub-components` on every hub | `hub-<component>` |
 | `compliance-clusters` | compliance-operator, file-integrity, platform-hardening, rhacs, audit-logging and namespace-guardrails-app to every managed cluster; nfs-tls to Portworx clusters | `<cluster>-<component>` |
 | `compliance-gpu-clusters` | NFD and the GPU Operator to any cluster that has `values/<hub>/<cluster>/nvidia-gpu-operator.yaml` | `<cluster>-<component>` |
 
@@ -760,12 +760,24 @@ refreshed from Central). `tests/verify.sh -t t35` fails on a tainted resource.
 
 ### 4.12 Record the etcd backup volume outside the hub
 
-So the backup is findable without the hub: patch its PV to `Retain`, look
-up the volume's name on the FlashBlade, and record it in Secrets Manager
-as `cluster/<hub>/etcd-backup-volume`. The commands are in the
-etcd-backup chart's `values.yaml`. Repeat if the claim is ever recreated,
-since the name changes with it. The compliance evidence PVs should be
-`Retain` too.
+So the backup is findable without the hub, its volume has to outlive its
+claim, and its name on the FlashBlade has to be written down off the
+cluster.
+
+- **`Retain`:** set `storage.storageClassName: pure-fb-nfsv4-retain` in the
+  hub's `etcd-backup.yaml`, and `portworx.retain_storage_class: true` in its
+  `portworx.yaml`, before the first sync. The PV is then `Retain` from the
+  start and there is nothing to patch. A claim already on the default class
+  (`Delete`) needs its PV patched by hand, and a claim's class cannot be
+  changed in place: to move one, recreate it. compliant-dev-infra,
+  se-prod-hub and se-core are in that state until their claims are next
+  recreated.
+- **The volume name, by hand:** look up the volume's name on the FlashBlade
+  and record it in Secrets Manager as `cluster/<hub>/etcd-backup-volume`.
+  Repeat if the claim is ever recreated, since the name changes with it.
+
+The commands are in the etcd-backup chart's `values.yaml`. The compliance
+evidence PVs should be `Retain` too.
 
 ### 4.13 LVM Storage on the workers
 

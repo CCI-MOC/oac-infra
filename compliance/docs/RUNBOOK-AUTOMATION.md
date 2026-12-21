@@ -25,8 +25,7 @@ convention settles (the se-dev rename is parked).
 Confirmed **not** to exist: a resume counterpart to `pause-app-sync.sh`
 (only `add ... deny`, 24h, every minute); per-node checks in `verify.sh` (no
 default-route, `br-storage` or nameserver check); a hook for the ACS label
-workaround or for `Retain` on the etcd-backup PV (the chart README has the
-commands only); a generator for the day-one PRs.
+workaround (the chart README has the commands only); a generator for the day-one PRs.
 
 ## 1. A value or a flag (checked against oac-apps main)
 
@@ -61,7 +60,7 @@ Hand-set state is lost at the next reconcile, so these belong in the source.
 |---|---|---|---|
 | 4.4 USBGuard on the hub | oac-infra (`hub-images` builds the install manifests); the MachineConfigs are now in oac-apps `bootstrap/` | The script (or hand commands) pauses the pool, applies, unpauses and waits; masters, then workers | If the script becomes a verifier, ship both MachineConfigs in the install manifests, as the `98-*` ones already are: no extra hub reboot. One copy only (see section 0) |
 | 4.11a ACS taint on 4.22 | oac-apps | Strip four aggregation labels just before the SecuredCluster exists; OLM restores them in about three minutes | A PreSync hook on the `rhacs` app. Temporary (until an OpenShift release carries the OLMConfig field; MOC-issues #937), but every new cluster hits it |
-| 4.12 etcd backup volume | oac-apps | Patch the PV to `Retain`, look up the FlashBlade volume name, record it in Secrets Manager | A one-time hook in the etcd-backup chart; the commands are in its `values.yaml` |
+| 4.12 etcd backup volume | oac-apps | `Retain` comes from the `pure-fb-nfsv4-retain` class on a new hub; the FlashBlade volume name is looked up and recorded in Secrets Manager by hand | Nothing for `Retain`. The volume name stays manual (section 4) |
 | 4.11, 6.5 ACS registration | oac-apps | Init bundle generated and applied by hand per cluster | MOC-issues #830: a cluster registration secret through the secret store. It works only for a cluster Central has not seen, so the rebuild is the test |
 
 ## 3. Scripts
@@ -99,13 +98,14 @@ discovery ISO. Anything that runs inside a cluster belongs in oac-apps.
   ClusterRoles, which is the boundary the taint check exists to protect, and the
   workaround is temporary: it goes when an OpenShift release carries the
   OLMConfig field (MOC-issues #937). It stays a checklist item in 4.11a.
-- **`Retain` on the etcd-backup volume (4.12).** Decided 2026-12-16 to keep it
-  manual. A hook would save one command per hub, and it would need a
-  ServiceAccount that can patch any PersistentVolume in the cluster; its second
-  half, recording the FlashBlade volume name, needs write access to Secrets
-  Manager. A standing privilege for a one-time step is the wrong trade. The
-  commands stay in the etcd-backup chart's `values.yaml`, and 4.12 stays a
-  checklist item.
+- **Recording the etcd-backup volume name (4.12).** Decided 2026-12-16 to keep
+  it manual. Writing the FlashBlade volume name needs write access to Secrets
+  Manager, and a hook for it would also need a ServiceAccount that can patch
+  any PersistentVolume. A standing privilege for a one-time step is the wrong
+  trade. `Retain` itself no longer needs a hook: the etcd-backup claim uses a
+  StorageClass whose reclaim policy is `Retain` (oac-apps #465, #459), which
+  takes no privilege. The commands stay in the etcd-backup chart's
+  `values.yaml`, and 4.12 stays a checklist item for the name.
 
 ## 5. Order for the dev rebuild
 
@@ -157,7 +157,7 @@ PR numbers are in oac-apps, oac-infra or `oac-infra/scripts/` as stated.
 |---|---|
 | Where the wipe record is kept | **Not decided.** The script prints it; today it is copied off the console by hand |
 | ACS registration secret (#830) | **Not built.** Can only be tested on the rebuild |
-| etcd-backup `Retain` hook | **Manual, on purpose** (section 4): a standing PersistentVolume-patching privilege and Secrets Manager write access, for one command per hub |
+| etcd-backup volume name | **Manual, on purpose** (section 4): Secrets Manager write access for one command per hub. `Retain` is done by the `pure-fb-nfsv4-retain` class |
 | ACS PreSync hook | **Manual, on purpose** (section 4): a hook would have to patch ClusterRoles, and the workaround is temporary (MOC-issues #937) |
 
 Needed for the rebuild and not automation: the FIPS build host takes the shared
