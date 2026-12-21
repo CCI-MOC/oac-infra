@@ -1323,7 +1323,11 @@ components as soon as it joins. What is left is per cluster:
 1. **Its values**, if it needs any beyond the hub-wide ones:
    `values/<hub>/<cluster>/<component>.yaml`. A new operator namespace
    brings `resource-requests-quota` and the limits rules with it until
-   its guardrails are added.
+   its guardrails are added. In the cluster's `platform-hardening.yaml` set
+   `imageConfig.samplesRegistry: registry.redhat.io` and keep
+   `imageConfig.enabled: false`: without it the samples operator wants a bare
+   `quay.io` on the allowlist, which `verify.sh` T-32 fails
+   ([STEPS-REGISTRY-ALLOWLIST.md](STEPS-REGISTRY-ALLOWLIST.md)).
 2. **Its ACS init bundle**, generated on the hub's Central as in 4.11 but
    applied with the cluster's kubeconfig, and
    `securedCluster.clusterName` set in its rhacs values. This is the
@@ -1363,7 +1367,11 @@ Central and its etcd backups are all read from the hub.
 (compliant-dev-workload0's baseline): `cluster-wide-proxy-set`, the same
 POA&M as the hub, and `configure-network-policies-namespaces` for the
 namespaces whose traffic has not been measured yet. Archive the first
-results as that cluster's baseline.
+results as that cluster's baseline. T-32 (registry exceptions) must have no
+FAIL: a FAIL names a whole registry on the allowlist, and the fix is in
+[STEPS-REGISTRY-ALLOWLIST.md](STEPS-REGISTRY-ALLOWLIST.md). On a virtualization
+cluster the golden-image DataVolumes in `openshift-virtualization-os-images`
+should be `Succeeded` before you go on to section 7 or 8.
 
 A `t19` failure such as `unencrypted filesystem(s): /dev/sdb
 ddf_raid_member /dev/md126p1 vfat` is **not** expected. It is old RAID
