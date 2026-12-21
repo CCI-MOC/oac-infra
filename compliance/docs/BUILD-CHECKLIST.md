@@ -169,7 +169,7 @@ HUB_KUBECONFIG=$HUB KUBECONFIG=$HUB CLUSTER_NAME=<hub> bootstrap/setup-acs.sh
 ```
 Expect: `SecuredCluster is Available`. If it says the SecuredCluster was tainted again, run it again.
 
-- [ ] **A17. Record the etcd backup volume outside the hub.** **By hand**, on purpose, 4.12: `Retain` on the PV, the FlashBlade volume name into Secrets Manager as `cluster/<hub>/etcd-backup-volume`.
+- [ ] **A17. Record the etcd backup volume outside the hub.** 4.12: `Retain` comes from the `pure-fb-nfsv4-retain` class (set `storage.storageClassName` in `etcd-backup.yaml` and `portworx.retain_storage_class: true`, before the first sync). **By hand**, on purpose: the FlashBlade volume name into Secrets Manager as `cluster/<hub>/etcd-backup-volume`.
 
 - [ ] **A18. Scan, verify, archive the baseline:**
 

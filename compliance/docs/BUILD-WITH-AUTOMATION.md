@@ -28,7 +28,7 @@ build host) and `BOOT_URL` (the boot server's URL) and the other variables.
 Everything named here is merged (as of 2026-12-18). Not automated, and not
 planned to be (RUNBOOK-AUTOMATION.md, "Kept manual"): the OIDC key upload,
 the other teams' requests (DNS, FlashBlade realm, Keycloak clients, moc-aws
-roles), `Retain` on the etcd-backup volume, and removing kubeadmin.
+roles), the etcd-backup volume name, and removing kubeadmin.
 
 Tools used (`oac-infra/scripts/` unless noted):
 `bmc-node.sh`, `approve-node-csrs.sh`, `retire-workers.sh`,
@@ -51,7 +51,7 @@ image; in oac-apps `bootstrap/` and `scripts/`.
 | A9 | Bootstrap Argo | **Automated.** `bootstrap/setup-gitops.sh`, then `helm template bootstrap ./bootstrap --set hubName=<hub> \| oc apply -f -` (4.7) |
 | A10 | Storage is TLS only, before any volume | **Automated check.** `oac-infra/scripts/hub-preflight.sh <hub>`, every check PASS (4.8) |
 | A11 | ACS: init bundle, taint workaround, SecuredCluster | **Automated:** `HUB_KUBECONFIG=$HUB KUBECONFIG=$HUB CLUSTER_NAME=<hub> bootstrap/setup-acs.sh`. Otherwise by hand, 4.11 and 4.11a |
-| A12 | Record the etcd backup volume outside the hub | **By hand**, on purpose (4.12): `Retain` on the PV and the FlashBlade volume name into Secrets Manager |
+| A12 | Record the etcd backup volume outside the hub | `Retain` is **automated** by the `pure-fb-nfsv4-retain` class (4.12). **By hand**, on purpose: the FlashBlade volume name into Secrets Manager |
 | A13 | Node hardening roll, then AIDE | **By hand** to pause, merge and unpause the pools (4.10). Then **automated:** `oac-apps/compliance/tools/aide-reinit.sh` (plan), `--apply` after you have read what changed. One node at a time |
 | A14 | Scan, verify, archive the baseline | **Automated checks.** Rescan, then `oac-apps/compliance/tests/verify.sh`. Archive the first results (4.14) |
 
@@ -111,7 +111,7 @@ form is [STEPS-VM-HOSTED-CLUSTER.md](STEPS-VM-HOSTED-CLUSTER.md).
 ## What is still by hand, in one list
 
 The requests to other teams. The values files and the three node lists. The
-OIDC key upload. `Retain` on the etcd-backup volume. The UPI install commands
+OIDC key upload. The etcd-backup volume name. The UPI install commands
 on a worker. The five checks on a new worker. Merging and unpausing the
 node-hardening roll. Where the wipe record is kept. The ACS registration
 secret ([MOC-issues #830](https://github.com/CCI-MOC/MOC-issues/issues/830)),
