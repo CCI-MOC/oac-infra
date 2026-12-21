@@ -15,6 +15,56 @@ Reasons and the longer stories are in
 troubleshooting table). The build it fits into is
 [STEPS-HOSTED-CLUSTER.md](STEPS-HOSTED-CLUSTER.md), steps 8 and 15.
 
+## Quick fix: a cluster in the state of se-prod-workload0 (2026-12-21)
+
+For a hosted cluster whose allowlist has a bare `quay.io` and `nvcr.io`, whose
+`verify.sh` T-32 fails on them, and whose golden-image importers are stuck. The
+steps below are the short path; the parts after it explain each one.
+
+**1. One oac-apps PR, two files.**
+
+- `hosted-clusters/se-prod-hub/values.yaml`, `imageConfig.registrySources.allowedRegistries`:
+  replace `quay.io` with `quay.io/openshift-release-dev` and `quay.io/redhat-cop`;
+  replace `nvcr.io` with `nvcr.io/nvidia`. Leave the other entries, and leave
+  `allowedRegistriesForImport` alone. Do not add `quay.io/containerdisks` yet
+  (Step 8). This file is shared by `se-staging-workload0`: run Step 1 there first,
+  and add anything it runs.
+- `values/se-prod-hub/se-prod-workload0/platform-hardening.yaml`: under
+  `imageConfig:`, keep `enabled: false` and add `samplesRegistry: registry.redhat.io`
+  (compliant-dev-workload0's file is the model). Do the same in
+  `se-staging-workload0`'s.
+
+Nothing needs adding to `image-fips-accepted.txt`: each entry above is a Red Hat
+registry or already has a line.
+
+**2. After it merges and syncs, check:**
+
+```
+oc get co openshift-samples                      # Available, not Degraded
+cd $OAT/oac-apps/compliance/tests
+HUB_KUBECONFIG=$HUB KUBECONFIG=$W0 ./verify.sh -t t32     # no FAIL
+```
+
+The warning `docker.io/haproxy ... no running pod uses it` is a false alarm (Step 5).
+
+**3. Unstick the golden images.** All six importers sit at `Init:0/1` because
+their PVCs were created `Block`. Confirm the profile is right, then delete the
+DataVolumes that are not `Succeeded`:
+
+```
+oc get storageprofile pure-fb-nfsv4 -o jsonpath='{.status.claimPropertySets}{"\n"}'   # Filesystem
+NS=openshift-virtualization-os-images
+for d in $(oc get dv -n $NS --no-headers | awk '$2!="Succeeded"{print $1}'); do oc delete dv $d -n $NS; done
+oc get pvc -n $NS          # if one stays Terminating, delete its importer pod
+```
+
+**4. Expect:** the three RHEL images (rhel8, rhel9, rhel10) reach `Succeeded`.
+Fedora and CentOS stay in `ImagePullBackOff` until the team decides whether to
+allow `quay.io/containerdisks` (Step 8). That is expected, not a fault.
+
+**5. Do not:** put a bare `quay.io` back, add a bare registry to
+`image-fips-accepted.txt`, or delete a DataVolume that is `Succeeded`.
+
 ## The symptoms, and where to look
 
 | You see | Cause | Go to |
@@ -113,7 +163,10 @@ unless a scan rule says otherwise.
 **Where:** the cluster's own `platform-hardening.yaml`
 (`values/<hub>/<cluster>/platform-hardening.yaml`).
 
-**Do:** set `imageConfig.samplesRegistry: registry.redhat.io`.
+**Do:** set `imageConfig.samplesRegistry: registry.redhat.io`. Keep
+`imageConfig.enabled: false` as it is: on a hosted cluster the allowlist itself
+comes from the hub's HostedCluster config, and this key only sets the samples
+operator's registry.
 
 **Why:** with `samplesRegistry` empty, the samples operator wants a bare `quay.io`
 on the allowlist, and goes Degraded ("global openshift image configuration
