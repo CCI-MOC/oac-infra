@@ -40,7 +40,7 @@ These are not cluster steps, but the build cannot start without them.
 | P3 | A decision on how the hub's API audit settings are delivered (`patches/0001`, `cluster-certificates`) | Otherwise ArgoCD resets the audit profile to `Default`. On the first test hub, `platform-hardening` `apiServerAudit` sets it, and `cluster-certificates` leaves the APIServer alone (`certificates.api` off). A hub that turns on the API certificate needs another way | oac-apps maintainers |
 | P4 | Which workloads hold CUI or ePHI, and so which hub is compliant | Decides whether this hub is needed at all | Compliance office |
 | P5 | The approved system-use notice text | `platform-hardening` will not render without it | Legal or compliance office |
-| P6 | The registry allowlist inventory | A missing registry stops pods from pulling | Cluster owners |
+| P6 | The registry allowlist inventory: repositories, not whole registries, each with a recorded FIPS decision (`image-fips-accepted.txt`) | A missing repository stops pods from pulling; a whole registry fails `verify.sh` T-32 | Cluster owners |
 | P7 | NTP servers, if not `pool.ntp.org` | Tailor `var-multiple-time-servers` **before** exporting node remediations | MOC infrastructure |
 | P8 | A secret store scope (or a separate store) and credentials for this hub only | Shared services are in the compliant hub's boundary | AWS and Keycloak owners |
 | P9 | An audit and alert destination (B1) | Without it, audit records last hours (on a test cluster, 5.8 h) | Security or SIEM owners |
@@ -261,7 +261,7 @@ files. Copy them from compliant-dev-infra's and replace its name with
 | Copy | Goes to | Fill in |
 |---|---|---|
 | `hosted-clusters/compliant-dev-infra/compliance.yaml` | `hosted-clusters/<hub>/compliance.yaml` | Nothing: the chart defaults are enough. The file is the marker that makes the hub compliant |
-| The registry allowlist in `hosted-clusters/compliant-dev-infra/values.yaml` | `hosted-clusters/<hub>/values.yaml` | The allowlist (P6) |
+| The registry allowlist in `hosted-clusters/compliant-dev-infra/values.yaml` | `hosted-clusters/<hub>/values.yaml` | The allowlist (P6): keep it as repositories, drop what the hub does not use, and see [STEPS-REGISTRY-ALLOWLIST.md](STEPS-REGISTRY-ALLOWLIST.md) |
 | `values/compliant-dev-infra/local-cluster/*.yaml` | `values/<hub>/local-cluster/` | Notice text (P5), Central endpoint, etcd-backup image digest, StorageClass, audit settings (P3) |
 
 Also set:

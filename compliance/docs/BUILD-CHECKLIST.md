@@ -191,7 +191,7 @@ The long form of this part, one action per step, is [STEPS-HOSTED-CLUSTER.md](ST
 Only after the hub passes A18.
 
 - [ ] **B1. Requests:** Keycloak client, FlashBlade realm, DNS. **By hand**, 6.1, in parallel.
-- [ ] **B2. The cluster's values** in `hosted-clusters/<hub>/<cluster>/`. **By hand**, 6.1. **Hold the `hosted-clusters` entry back** until the workers are ready.
+- [ ] **B2. The cluster's values** in `hosted-clusters/<hub>/<cluster>/`. **By hand**, 6.1. **Hold the `hosted-clusters` entry back** until the workers are ready. The hub's registry allowlist must name repositories, not whole registries, and the cluster's `platform-hardening.yaml` sets `imageConfig.samplesRegistry: registry.redhat.io`: `STEPS-REGISTRY-ALLOWLIST.md`. On a virtualization cluster, check the golden images import (its Part 2).
 - [ ] **B3. Get the hub's discovery ISO** and put it on the boot server under a new name:
 
 ```
