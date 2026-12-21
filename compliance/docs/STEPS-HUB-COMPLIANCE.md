@@ -212,15 +212,21 @@ the script's message) and look at
 
 ## Step 7. Record the etcd backup volume outside the hub
 
-**Where:** the hub and Secrets Manager. By hand, on purpose: the backup has to
-be findable without the hub. Repeat if the claim is ever recreated, because the
-volume's name changes with it.
+**Where:** the hub and Secrets Manager. The backup has to be findable without
+the hub. Repeat if the claim is ever recreated, because the volume's name
+changes with it.
 
 **Do:** the commands are in `charts/etcd-backup/values.yaml` in oac-apps (the
-comment block above `retain`). In outline:
+comment block above `storage`). `Retain` needs nothing if, before the first
+sync, `etcd-backup.yaml` sets `storage.storageClassName:
+pure-fb-nfsv4-retain` and `portworx.yaml` sets `retain_storage_class: true`:
+the PV is `Retain` from the start. A claim made on the default class needs its
+PV patched, and its class cannot be changed in place (recreate it). The volume
+name is by hand, on purpose. In outline:
 
 ```
 PV=$(oc get pvc etcd-backup -n etcd-backup -o jsonpath='{.spec.volumeName}')
+# only for a claim on the default class:
 oc patch pv "$PV" -p '{"spec":{"persistentVolumeReclaimPolicy":"Retain"}}'
 VH=$(oc get pv "$PV" -o jsonpath='{.spec.csi.volumeHandle}')
 oc get purevolume "$VH" -n portworx -o jsonpath='{.spec.volumeName}'

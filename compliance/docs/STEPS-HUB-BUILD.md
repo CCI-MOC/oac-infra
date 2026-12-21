@@ -586,7 +586,7 @@ clusters this hub hosts: `baseDomain`, `managementCluster`, `hcpInternalDomain`,
 the root-disk Tang list, `imageConfig`; copy a sibling's) and the marker
 `hosted-clusters/<hub>/compliance.yaml`.
 
-**Do 17c:** the compliance components read their own values files under
+**Do 17c:** the compliance components, and etcd-backup (a stock component on every hub, not a compliance one), read their own values files under
 `values/<hub>/local-cluster/`: `compliance-operator`, `compliance-node-hardening`,
 `audit-logging`, `etcd-backup`, `file-integrity`, `rhacs`,
 `namespace-guardrails-app`. Copy a sibling's, **but empty the lists that name the
