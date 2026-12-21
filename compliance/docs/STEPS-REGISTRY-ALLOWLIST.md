@@ -1,4 +1,4 @@
-# Step by step: the registry allowlist and the VM golden images
+# Guide: the registry allowlist and the VM golden images
 
 > **Scope: compliant builds only.** This is for a compliant hub or cluster:
 > FIPS, root disks encrypted over Tang, storage over TLS only, node hardening,
@@ -12,8 +12,13 @@ it was on 2026-12-21, and from `compliant-dev-workload0` for comparison. One ste
 is one action in one place; each says **Where**, **Do** and **Done when**.
 Reasons and the longer stories are in
 [HUB-AND-CLUSTER-RUNBOOK.md](HUB-AND-CLUSTER-RUNBOOK.md) (5.2 and the
-troubleshooting table). The build it fits into is
-[STEPS-HOSTED-CLUSTER.md](STEPS-HOSTED-CLUSTER.md), steps 8 and 15.
+troubleshooting table). It fits into the runbook at 6.5 (a cluster's values) and
+6.6 (scan and verify), and you can come back to 6.6 when you are done.
+
+**It uses no automation and does not depend on the other step-by-step documents.**
+The read-only checks in it (Steps 1 and 6, the T-32 run, the symptoms) were run on
+`se-prod-workload0` on 2026-12-21. The repairs (the values changes in Steps 2 to 4 and the
+DataVolume deletion in Step 7) have not been run by us.
 
 ## Quick fix: a cluster in the state of se-prod-workload0 (2026-12-21)
 
