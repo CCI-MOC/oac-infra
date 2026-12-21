@@ -46,7 +46,10 @@ cluster from a document.
   cluster of the hub with OpenShift Virtualization, built with
   STEPS-HOSTED-CLUSTER.md (for `compliant-dev-workload0` the nodes are SD665s
   with H100s and SD530 general workers). If the VMs will hold GPUs, the
-  hypervisor also needs the GPU passthrough set up: runbook section 7.
+  hypervisor also needs the GPU passthrough set up: runbook section 7. Its
+  golden images (the base disks VMs clone) must have imported, and its registry
+  allowlist must name repositories, not whole registries:
+  [STEPS-REGISTRY-ALLOWLIST.md](STEPS-REGISTRY-ALLOWLIST.md), Part 2 and Part 1.
 - **The hypervisor has room.** A GPU VM with 1Gi hugepages needs them reserved
   on the hypervisor's nodes at boot (`91-hugepages-1g`, 136Gi on each
   SD665). Check what is free before choosing sizes:

@@ -22,7 +22,10 @@ see [STEPS-VM-HOSTED-CLUSTER.md](STEPS-VM-HOSTED-CLUSTER.md).
 
 **This one has not been followed cold.** It was written from the runbook, the
 repos as they are on 2026-12-18, and two real clusters' values
-(`se-prod-workload0` and `compliant-dev-workload0`). Many of its middle steps
+(`se-prod-workload0` and `compliant-dev-workload0`). **Copy the registry
+allowlist from compliant-dev-infra, not from se-prod-hub:** se-prod-hub's still
+names whole registries, which `verify.sh` T-32 fails
+([STEPS-REGISTRY-ALLOWLIST.md](STEPS-REGISTRY-ALLOWLIST.md)). Many of its middle steps
 are by hand because no tool knows a cluster's values. Where a step says "not
 checked", that is the part to watch.
 
@@ -361,6 +364,18 @@ inside the hub's cluster network. `<zone>` in the DNS records is the hub's
 `dns.enabled` and `dns.autoGenerate`, so the two records may not be needed
 (not checked).
 
+**The image allowlist and the samples registry.** The allowlist is set once for
+the hub, in `hosted-clusters/<hub>/values.yaml`, not here, and it lists
+repositories, never a whole registry: no bare `quay.io`, `nvcr.io`, `docker.io`
+or `ghcr.io`, and every entry that is not a Red Hat registry needs a line in
+`compliance/tests/image-fips-accepted.txt`. This cluster must not need more than
+it allows. Check what it runs (step 1 of
+[STEPS-REGISTRY-ALLOWLIST.md](STEPS-REGISTRY-ALLOWLIST.md)), and set
+`imageConfig.samplesRegistry: registry.redhat.io` in the cluster's
+`platform-hardening.yaml`, or the samples operator wants a bare `quay.io`. A
+virtualization cluster also has golden-image importers that can stick; the same
+document's Part 2 covers them.
+
 **Done when:** the PR is open and its checks pass. The `rhacs` file is the same
 one step 13 item 2 mentions: write it here. Not checked: which of these
 files a first cluster can leave out (all are optional to Argo, which ignores a
@@ -544,7 +559,11 @@ HUB_KUBECONFIG=$HUB KUBECONFIG=$W0 ./verify.sh
 `HUB_KUBECONFIG` is needed: a hosted cluster's control-plane checks, its Central
 and its etcd backups are all read from the hub.
 
-**Done when:** you see **two distinct failing rules**, as on
+**Done when:** T-32 (registry exceptions) has no FAIL (a FAIL means a whole
+registry is on the allowlist; see
+[STEPS-REGISTRY-ALLOWLIST.md](STEPS-REGISTRY-ALLOWLIST.md)); on a virtualization
+cluster the golden-image DataVolumes are `Succeeded` (its Part 2); and you see
+**two distinct failing rules**, as on
 compliant-dev-workload0: `cluster-wide-proxy-set` (the same plan-of-action item
 as the hub) and `configure-network-policies-namespaces` (namespaces whose
 traffic has not been measured yet). Anything else is new: find out why.

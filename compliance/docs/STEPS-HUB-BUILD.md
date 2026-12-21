@@ -583,7 +583,9 @@ check cannot pass without it.
 
 **Do 17b:** create `hosted-clusters/<hub>/values.yaml` (defaults for the
 clusters this hub hosts: `baseDomain`, `managementCluster`, `hcpInternalDomain`,
-the root-disk Tang list, `imageConfig`; copy a sibling's) and the marker
+the root-disk Tang list, `imageConfig`; copy a sibling's, but write the registry
+allowlist as repositories, not whole registries, as compliant-dev-infra's does:
+[STEPS-REGISTRY-ALLOWLIST.md](STEPS-REGISTRY-ALLOWLIST.md)) and the marker
 `hosted-clusters/<hub>/compliance.yaml`.
 
 **Do 17c:** the compliance components, and etcd-backup (a stock component on every hub, not a compliance one), read their own values files under
