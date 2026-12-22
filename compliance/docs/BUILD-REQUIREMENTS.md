@@ -121,17 +121,6 @@ Already in CCI-MOC, so nothing to move:
   `setup-acs.sh`, `verify-compliance-hub.sh`) and `scripts/`
   (`pause-app-sync.sh`, `resume-app-sync.sh`)
 
-### Where things may move later
-
-Everything starts in `oac-infra` under `compliance/`. These are candidates for
-`oac-apps`, as a suggestion:
-
-| Candidate | Why |
-|---|---|
-| `aide-reinit.sh` | AIDE is an `oac-apps` compliance component |
-| The procedure documents | `oac-apps` already has `docs/hub-cluster-deployment.md` and `workload-cluster-deployment.md`; merge the runbook with them, not beside them |
-| `verify.sh` and its siblings | The AI UAT harness (CCI-MOC/ai-uat-harness) is meant to replace `verify.sh`, and every check fix goes to both until then. Move it only if the harness is not ready first |
-
 ## 3. Tied to one machine or person
 
 - [ ] `verify.sh` has a comment pointing at `~/kubeadmin-<name>`.

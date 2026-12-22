@@ -1,40 +1,37 @@
 # Building compliant hubs and clusters, with automation when possible
 
-> **Scope: compliant builds only.** This is for a compliant hub or cluster:
-> FIPS, root disks encrypted over Tang, storage over TLS only, node hardening,
-> and the compliance stack with its scans and `verify.sh`. It does not describe a
-> standard hub or cluster. Steps that differ for one, such as leaving out the
-> compliance marker or encryption, are not covered, and following these steps
-> will turn the compliance parts on.
+> **Compliant builds only.** This covers a compliant hub or cluster: FIPS,
+> root disks encrypted over Tang, storage over TLS only, node hardening, and
+> the compliance stack with its scans and `verify.sh`. It does not cover a
+> standard hub or cluster. Following these steps turns the compliance parts
+> on.
 
-How to build a hub, a hosted workload cluster, a VM-backed hosted cluster, or a hub worker, using the
-scripts where they exist. Every step says **Automated** (a tool does it) or
-**By hand** (a person does it, and the runbook says how). It is the same
-build as [HUB-AND-CLUSTER-RUNBOOK.md](HUB-AND-CLUSTER-RUNBOOK.md): that file
-has the reasons, the failure modes and the exact values. This one is the
-short path through it. Section numbers like 4.3 are the runbook's.
+The short path for building a hub, a hosted workload cluster, a VM-backed
+hosted cluster, or a hub worker. Each step is **Automated** (a tool does it)
+or **By hand** (a person does it; the runbook says how).
 
-What is built, and what has been run for real, is in
-[RUNBOOK-AUTOMATION.md](RUNBOOK-AUTOMATION.md) section 6.
-
-The same builds as a list to work down, with the commands, are in
-[BUILD-CHECKLIST.md](BUILD-CHECKLIST.md). Paths here and there start
-with `$OAT`, the directory holding your checkouts of oac-apps and oac-infra;
-the checklist's "Set up once" sets it, with `BUILD_HOST` (the FIPS
-build host) and `BOOT_URL` (the boot server's URL) and the other variables.
+- Reasons, failure modes and exact values:
+  [HUB-AND-CLUSTER-RUNBOOK.md](HUB-AND-CLUSTER-RUNBOOK.md). Section numbers
+  like 4.3 are the runbook's.
+- What has been run for real:
+  [RUNBOOK-AUTOMATION.md](RUNBOOK-AUTOMATION.md) section 6.
+- The same builds as a checklist with commands:
+  [BUILD-CHECKLIST.md](BUILD-CHECKLIST.md). Its "Set up once" sets `$OAT` (the
+  directory holding your oac-apps and oac-infra checkouts), `BUILD_HOST`,
+  `BOOT_URL` and the other variables used below.
 
 ## Assumes
 
-Everything named here is merged (as of 2026-12-18). Not automated, and not
-planned to be (RUNBOOK-AUTOMATION.md, "Kept manual"): the OIDC key upload,
-the other teams' requests (DNS, FlashBlade realm, Keycloak clients, moc-aws
+Everything named here is merged (as of 2026-12-18). These stay manual on
+purpose (RUNBOOK-AUTOMATION.md, "Kept manual"): the OIDC key upload, the
+requests to other teams (DNS, FlashBlade realm, Keycloak clients, moc-aws
 roles), the etcd-backup volume name, and removing kubeadmin.
 
-Tools used (`oac-infra/scripts/` unless noted):
-`bmc-node.sh`, `approve-node-csrs.sh`, `retire-workers.sh`,
-`aide-reinit.sh`, `check-node-lists.py`; in oac-infra
-`hub-images/build.sh`, `hub-images/render-lvms-disk-mc.py` and the `wipe/`
-image; in oac-apps `bootstrap/` and `scripts/`.
+Tools (`oac-infra/scripts/` unless noted): `bmc-node.sh`,
+`approve-node-csrs.sh`, `retire-workers.sh`, `aide-reinit.sh`,
+`check-node-lists.py`. Also in oac-infra: `hub-images/build.sh`,
+`hub-images/render-lvms-disk-mc.py` and the `wipe/` image. In oac-apps:
+`bootstrap/` and `scripts/`.
 
 ## A. A hub
 
@@ -92,10 +89,11 @@ The runbook's section 13, in order. Add the new node before retiring the old.
 
 ## D. A VM-backed hosted cluster
 
-A hosted cluster whose workers are KubeVirt VMs on a hypervisor cluster (andalusia
-on compliant-dev-workload0). Only after the hub **and the hypervisor** pass
-`verify.sh`. No switch, `oac-infra` or wipe steps: the workers are VMs. The long
-form is [STEPS-VM-HOSTED-CLUSTER.md](STEPS-VM-HOSTED-CLUSTER.md).
+A hosted cluster whose workers are KubeVirt VMs on a hypervisor cluster
+(andalusia on compliant-dev-workload0). Start only after the hub and the
+hypervisor pass `verify.sh`. There are no switch, `oac-infra` or wipe steps,
+because the workers are VMs. Long form:
+[STEPS-VM-HOSTED-CLUSTER.md](STEPS-VM-HOSTED-CLUSTER.md).
 
 | # | Step | How |
 |---|---|---|
@@ -108,18 +106,25 @@ form is [STEPS-VM-HOSTED-CLUSTER.md](STEPS-VM-HOSTED-CLUSTER.md).
 | D7 | GPU pool: scale up in git, check the GPUs | **By hand** to scale; **automated check:** `vms/gpu/test-gpu-hosted-cluster.sh` |
 | D8 | The hypervisor's namespace quota; ACS; scan and verify | **By hand** for the namespace; ACS and verify as B7 and B8 |
 
-## What is still by hand, in one list
+## Still by hand
 
-The requests to other teams. The values files and the three node lists. The
-OIDC key upload. The etcd-backup volume name. The UPI install commands
-on a worker. The five checks on a new worker. Merging and unpausing the
-node-hardening roll. Where the wipe record is kept. The ACS registration
-secret ([MOC-issues #830](https://github.com/CCI-MOC/MOC-issues/issues/830)),
-which only a brand-new cluster can test.
+- Requests to other teams.
+- The values files and the three node lists.
+- The OIDC key upload.
+- The etcd-backup volume name.
+- The UPI install commands on a worker, and the five checks on a new worker.
+- Merging and unpausing the node-hardening roll.
+- Where the wipe record is kept.
+- The ACS registration secret
+  ([MOC-issues #830](https://github.com/CCI-MOC/MOC-issues/issues/830)); only a
+  brand-new cluster can test it.
 
 ## Before you trust a step
 
-"Automated" means the tool exists, not that it has run for real. The
-"Done" and "not proven" tables in RUNBOOK-AUTOMATION.md say which. Today the
-steps with no real run behind them are A11 and B7 (`setup-acs.sh`), B5
-(`update-agents.yaml`), the `--apply` of C3 (its plan has run) and the USBGuard result of A4, which only a rebuild shows.
+"Automated" means the tool exists, not that it has run for real. The tables in
+RUNBOOK-AUTOMATION.md say which have. Steps with no real run yet:
+
+- A11 and B7 (`setup-acs.sh`)
+- B5 (`update-agents.yaml`)
+- C3's `--apply` (its plan has run)
+- A4's USBGuard result, which only a rebuild shows

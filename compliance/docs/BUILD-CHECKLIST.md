@@ -1,29 +1,31 @@
 # Build checklist: compliant hubs and clusters
 
-> **Scope: compliant builds only.** This is for a compliant hub or cluster:
-> FIPS, root disks encrypted over Tang, storage over TLS only, node hardening,
-> and the compliance stack with its scans and `verify.sh`. It does not describe a
-> standard hub or cluster. Steps that differ for one, such as leaving out the
-> compliance marker or encryption, are not covered, and following these steps
-> will turn the compliance parts on.
+> **Compliant builds only.** This covers a compliant hub or cluster: FIPS,
+> root disks encrypted over Tang, storage over TLS only, node hardening, and
+> the compliance stack with its scans and `verify.sh`. It does not cover a
+> standard hub or cluster. Following these steps turns the compliance parts
+> on.
 
-The same builds as [BUILD-WITH-AUTOMATION.md](BUILD-WITH-AUTOMATION.md), as a
-list you work down: tick a box, run the command, check the **Expect** line.
-The reasons, the failure modes and the exact values are in
-[HUB-AND-CLUSTER-RUNBOOK.md](HUB-AND-CLUSTER-RUNBOOK.md); section numbers like
-4.3 are its. A step marked **by hand** has no tool, and the runbook says how.
+The builds from [BUILD-WITH-AUTOMATION.md](BUILD-WITH-AUTOMATION.md) as a
+list to work down: tick a box, run the command, check the **Expect** line. A
+step marked **by hand** has no tool. Reasons, failure modes and exact values
+are in [HUB-AND-CLUSTER-RUNBOOK.md](HUB-AND-CLUSTER-RUNBOOK.md); section
+numbers like 4.3 are its.
 
-Do one part at a time: **A** a hub, **B** a hosted workload cluster on it,
-**C** a worker added to a hub, **D** a hosted cluster whose workers are VMs on
-a hypervisor cluster. Stop at the first Expect that does not hold and
-read the runbook's section 9.
+Do one part at a time:
+
+- **A**: a hub
+- **B**: a hosted workload cluster on it
+- **C**: a worker added to a hub
+- **D**: a hosted cluster whose workers are VMs on a hypervisor cluster
+
+At the first Expect that does not hold, stop and read runbook section 9.
 
 ## Set up once
 
-- [ ] Variables (use your own paths and profiles). `OAT` is the directory
-  that holds your checkouts of oac-apps and oac-infra, side by side
-  (`$OAT/oac-apps`, `$OAT/oac-infra`). The scripts and tests are in `oac-infra`,
-  under `compliance/`. Anywhere will do:
+- [ ] Variables (use your own paths and profiles). `OAT` holds your oac-apps
+  and oac-infra checkouts side by side (`$OAT/oac-apps`, `$OAT/oac-infra`).
+  The scripts and tests are in `oac-infra` under `compliance/`:
 
 ```
 export OAT=<base directory>               # eg /tmp/build, or wherever the three repos are
@@ -48,7 +50,7 @@ for r in oac-apps oac-infra; do [ -d "$OAT/$r/.git" ] && echo "ok   $r" || echo 
 
 ## A. A hub
 
-The long form of this part, up to a working hub, is [STEPS-HUB-BUILD.md](STEPS-HUB-BUILD.md) (steps A1 to A13 here). The rest of the hub (node hardening, AIDE, ACS, the etcd backup record, the scans) is [STEPS-HUB-COMPLIANCE.md](STEPS-HUB-COMPLIANCE.md) (A14 to A18).
+Long form: [STEPS-HUB-BUILD.md](STEPS-HUB-BUILD.md) up to a working hub (A1 to A13), then [STEPS-HUB-COMPLIANCE.md](STEPS-HUB-COMPLIANCE.md) for node hardening, AIDE, ACS, the etcd backup record and the scans (A14 to A18).
 
 ### Before the hardware
 
@@ -169,7 +171,9 @@ HUB_KUBECONFIG=$HUB KUBECONFIG=$HUB CLUSTER_NAME=<hub> bootstrap/setup-acs.sh
 ```
 Expect: `SecuredCluster is Available`. If it says the SecuredCluster was tainted again, run it again.
 
-- [ ] **A17. Record the etcd backup volume outside the hub.** 4.12: `Retain` comes from the `pure-fb-nfsv4-retain` class (set `storage.storageClassName` in `etcd-backup.yaml` and `portworx.retain_storage_class: true`, before the first sync). **By hand**, on purpose: the FlashBlade volume name into Secrets Manager as `cluster/<hub>/etcd-backup-volume`.
+- [ ] **A17. Record the etcd backup volume outside the hub** (4.12).
+  - `Retain` comes from the `pure-fb-nfsv4-retain` class: set `storage.storageClassName` in `etcd-backup.yaml` and `portworx.retain_storage_class: true` before the first sync.
+  - **By hand**, on purpose: put the FlashBlade volume name in Secrets Manager as `cluster/<hub>/etcd-backup-volume`, one JSON secret with a key per claim.
 
 - [ ] **A18. Scan, verify, archive the baseline:**
 
@@ -191,7 +195,10 @@ The long form of this part, one action per step, is [STEPS-HOSTED-CLUSTER.md](ST
 Only after the hub passes A18.
 
 - [ ] **B1. Requests:** Keycloak client, FlashBlade realm, DNS. **By hand**, 6.1, in parallel.
-- [ ] **B2. The cluster's values** in `hosted-clusters/<hub>/<cluster>/`. **By hand**, 6.1. **Hold the `hosted-clusters` entry back** until the workers are ready. The hub's registry allowlist must name repositories, not whole registries, and the cluster's `platform-hardening.yaml` sets `imageConfig.samplesRegistry: registry.redhat.io`: `STEPS-REGISTRY-ALLOWLIST.md`. On a virtualization cluster, check the golden images import (its Part 2).
+- [ ] **B2. The cluster's values** in `hosted-clusters/<hub>/<cluster>/`. **By hand**, 6.1.
+  - Hold the `hosted-clusters` entry back until the workers are ready.
+  - The registry allowlist names repositories, not whole registries, and `platform-hardening.yaml` sets `imageConfig.samplesRegistry: registry.redhat.io` (see `STEPS-REGISTRY-ALLOWLIST.md`).
+  - On a virtualization cluster, check the golden images import (that guide's Part 2).
 - [ ] **B3. Get the hub's discovery ISO** and put it on the boot server under a new name:
 
 ```
