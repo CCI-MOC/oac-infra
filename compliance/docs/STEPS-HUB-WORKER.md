@@ -1,26 +1,21 @@
 # Step by step: add a worker to a compliant hub, and retire one
 
-> **Scope: compliant builds only.** This is for a compliant hub or cluster:
-> FIPS, root disks encrypted over Tang, storage over TLS only, node hardening,
-> and the compliance stack with its scans and `verify.sh`. It does not describe a
-> standard hub or cluster. Steps that differ for one, such as leaving out the
-> compliance marker or encryption, are not covered, and following these steps
-> will turn the compliance parts on.
+> **Compliant builds only.** This covers a compliant hub or cluster: FIPS,
+> root disks encrypted over Tang, storage over TLS only, node hardening, and
+> the compliance stack with its scans and `verify.sh`. It does not cover a
+> standard hub or cluster. Following these steps turns the compliance parts
+> on.
 
-The long version of Part C of [BUILD-CHECKLIST.md](BUILD-CHECKLIST.md). One
-step is one action in one place. Each says **Where** (the repo and file, or
-the machine), **Do**, and **Done when**, so nobody carries on from a
-half-finished step. The reasons and the failure stories are in
+The long version of Part C of [BUILD-CHECKLIST.md](BUILD-CHECKLIST.md). Each step
+has **Where** (the repo and file, or the machine), **Do** and **Done when**, so
+nobody carries on from a half-finished step. Reasons and failure stories are in
 [HUB-AND-CLUSTER-RUNBOOK.md](HUB-AND-CLUSTER-RUNBOOK.md) section 13; section
-numbers like 13.3 are its.
-
-Worked from the 2026-12-18 add and retire of a test worker on
-compliant-dev-infra. **Values in `<angle brackets>` are yours to fill in.**
+numbers like 13.3 are its. Values in `<angle brackets>` are yours to fill in.
 Real examples are the merged PRs named in each step.
 
-**This is the first of these.** It was written from the commands and PRs of
-that test, and has not yet been followed cold by someone who was not there.
-Where a step says "not checked", that is the part to watch.
+Worked from the 2026-12-18 add and retire of a test worker on
+compliant-dev-infra. Not yet followed cold. "Not checked" marks the part to
+watch.
 
 ## Before step 1
 
@@ -109,14 +104,17 @@ installed on reused hardware (NIST 800-171 3.8.3).
 bmc --url $BOOT_URL/<wipe iso> boot-iso
 ```
 
-`<wipe iso>` is the wipe image's name on the boot server (it was
-`wipe-clear2.iso` on 2026-12-18; `oac-infra` `wipe/build.sh` builds `wipe.iso`).
-Open the console from the node's BMC web page (on a Lenovo XCC, Remote
-Console). At the console press Enter at the GRUB menu, then Enter at "Press Enter to
-wipe N disk(s)". It writes zeros to every disk, reads each back, and prints a
-`RECORD` line per disk. About 21 minutes for two disks. The console blanks
-when idle (tap Shift). If it is black from the start, check you opened the
-console on this node's BMC address and not a neighbour's.
+`<wipe iso>` is the wipe image's name on the boot server (`oac-infra`
+`wipe/build.sh` builds `wipe.iso`).
+
+1. Open the console from the node's BMC web page (on a Lenovo XCC, Remote
+   Console).
+2. Press Enter at the GRUB menu, then Enter at "Press Enter to wipe N disk(s)".
+3. It writes zeros to every disk, reads each back, and prints a `RECORD` line
+   per disk. That takes about 21 minutes for two disks.
+
+The console blanks when idle (tap Shift). If it is black from the start, check
+you opened the console on this node's BMC address and not a neighbour's.
 
 **Done when:** the console shows `result=PASS` for every disk and
 `WIPE COMPLETE`. **Copy those lines now** into the node's record (where the
@@ -207,13 +205,14 @@ with the next number in that group's sequence:
                   bmc_addr: <bmc address>
 ```
 
-Every cluster's running nodes are already listed in this file, and the group's
-`boot_image_url` is already the same ISO the running workers have, so this adds
-no new risk. The file's own precedent is adding nodes before they boot (se-prod
-workload0's two nodes, 2026-12-15). `mac_addr` is optional; `update-agents.yaml`
-needs it for hosted-cluster workers, not for a hub worker. The repo's own
-docs run these playbooks limited to a group (`ansible-playbook boot-image.yaml
--l <group>`), and unlimited runs are not described anywhere; do the same.
+- Every cluster's running nodes are already in this file, and the group's
+  `boot_image_url` is the same ISO the running workers have, so this adds no new
+  risk. The file already lists nodes before they boot (se-prod workload0's two
+  nodes).
+- `mac_addr` is optional. `update-agents.yaml` needs it for hosted-cluster
+  workers, not for a hub worker.
+- The repo's docs run these playbooks limited to a group
+  (`ansible-playbook boot-image.yaml -l <group>`); do the same.
 
 **Done when:** the PR is open and its checks pass. Reviewers: the oac-infra
 maintainers (its recent merges show who). Do not
@@ -232,13 +231,13 @@ merge it after step 6 passes.
     interface: <the storage NIC's name on that node>
 ```
 
-The interface name is **not the same on every machine**, even within one
-batch. On 2026-12-18 all five se-prod-hub workers use `ens5f1np1`, and two of
-compliant-dev-infra's three do (the third, in a different slot, uses
-`ens6f1np1`). Copy a sibling's value only if the node has the same model and the
-same card in the same slot. After the node joins (step 12) you check it, and
-if it is wrong you fix it by another small PR. A missing or wrong entry looks
-fine: the storage bridge is created with no port.
+The interface name differs between machines, even within one batch. All five
+se-prod-hub workers use `ens5f1np1`; two of compliant-dev-infra's three do, and
+the third, with its card in a different slot, uses `ens6f1np1`. Copy a sibling's
+value only if the node has the same model and the same card in the same slot.
+Check it after the node joins (step 12), and fix it with another small PR if it
+is wrong. A missing or wrong entry looks fine: the storage bridge is created
+with no port.
 
 oac-apps lints every commit message (`.commitlintrc.js`, run by CI): a subject
 of at most 60 characters, a blank line, a body that is not empty, and body
@@ -413,12 +412,12 @@ be wrong while it says `Ready`. The commands are in runbook 13.6; each is
 - On the node, run `efibootmgr` to list the firmware boot entries and delete
   stale ones inherited from previous owners with `efibootmgr -b <n> -B`
   (runbook 13.4).
-- AIDE will flag every node after a node is added or removed. Check what
-  changed, then re-initialise, one node at a time:
-  `KUBECONFIG=$HUB $OAT/oac-apps/compliance/tools/aide-reinit.sh --all`
-  (the plan), then the same with `--apply`. **`--all`** because a node change
-  rewrites files on every node, and without it the script plans only for the
-  nodes AIDE already reports `Failed` (runbook 13.8).
+- AIDE flags every node after a node is added or removed. Check what changed,
+  then re-initialise, one node at a time:
+  `KUBECONFIG=$HUB $OAT/oac-apps/compliance/tools/aide-reinit.sh --all` (the
+  plan), then the same with `--apply`. Use `--all`: a node change rewrites files
+  on every node, and without it the script plans only for nodes AIDE already
+  reports `Failed` (runbook 13.8).
 - Tell whoever tracks hardware that the node is in service.
 
 **Done when:** `oc get fileintegritynodestatuses -n openshift-file-integrity`

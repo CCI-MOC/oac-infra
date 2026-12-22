@@ -1,25 +1,22 @@
 # Step by step: make the hub compliant, and prove it
 
-> **Scope: compliant builds only.** This is for a compliant hub or cluster:
-> FIPS, root disks encrypted over Tang, storage over TLS only, node hardening,
-> and the compliance stack with its scans and `verify.sh`. It does not describe a
-> standard hub or cluster. Steps that differ for one, such as leaving out the
-> compliance marker or encryption, are not covered, and following these steps
-> will turn the compliance parts on.
+> **Compliant builds only.** This covers a compliant hub or cluster: FIPS,
+> root disks encrypted over Tang, storage over TLS only, node hardening, and
+> the compliance stack with its scans and `verify.sh`. It does not cover a
+> standard hub or cluster. Following these steps turns the compliance parts
+> on.
 
-The second half of Part A of [BUILD-CHECKLIST.md](BUILD-CHECKLIST.md). It
-starts where [STEPS-HUB-BUILD.md](STEPS-HUB-BUILD.md) ends: a hub that is
-installed, running Argo CD and serving storage over TLS, with the compliance
-marker merged and both machine config pools **paused**. It ends with the
-hub's baseline scan results and a clean `verify.sh`, which is the gate for
-putting any hosted cluster on it. One step is one action in one place. Each
-says **Where**, **Do** and **Done when**. The reasons are in
+The second half of Part A of [BUILD-CHECKLIST.md](BUILD-CHECKLIST.md). It starts
+where [STEPS-HUB-BUILD.md](STEPS-HUB-BUILD.md) ends: a hub that is installed,
+running Argo CD and serving storage over TLS, with the compliance marker merged
+and both machine config pools **paused**. It ends with the hub's baseline scan
+results and a clean `verify.sh`, the gate for putting any hosted cluster on it.
+Each step has **Where**, **Do** and **Done when**. Reasons are in
 [HUB-AND-CLUSTER-RUNBOOK.md](HUB-AND-CLUSTER-RUNBOOK.md) sections 4.10 to 4.14;
 section numbers like 4.11a are its.
 
-**This one has not been followed cold.** It was written from the runbook, the
-merged scripts and the repos as they are on 2026-12-18. Where a step says "not
-checked", that is the part to watch.
+Not yet followed cold. Written from the runbook, the merged scripts and the
+repos as of 2026-12-18. "Not checked" marks the part to watch.
 
 ## Before step 1
 
@@ -255,13 +252,16 @@ oc -n openshift-compliance get compliancecheckresults -l compliance.openshift.io
 cd $OAT/oac-apps/compliance/tests && ./verify.sh
 ```
 
-`verify.sh` changes no configuration (it creates short-lived debug pods and a
-test pod, and `--save-baseline` writes a file). It checks FIPS, TLS, the scans, ACS, the registry
-allowlist, SCCs, etcd backups, file integrity, LUKS and Tang on every disk,
-token timeouts, chrony, the audit profile, USBGuard, default-deny network
-policies and the admission policies. It also checks that the monitoring those
-rely on works (alert destinations, rejected ServiceMonitors, rules loaded by a
-ruler), because each of those fails without saying so.
+`verify.sh` changes no configuration. It creates short-lived debug pods and a
+test pod, and `--save-baseline` writes a file. It checks:
+
+- FIPS, TLS, the scans, ACS, the registry allowlist and SCCs
+- etcd backups, file integrity, LUKS and Tang on every disk
+- token timeouts, chrony, the audit profile and USBGuard
+- default-deny network policies and the admission policies
+- that the monitoring those rely on works (alert destinations, rejected
+  ServiceMonitors, rules loaded by a ruler), because each of those fails
+  without saying so
 
 **Two failures to expect on a new hub.** T-14 (etcd backup) fails with "no
 successful backup job on record" until a first backup has run: the CronJob runs at

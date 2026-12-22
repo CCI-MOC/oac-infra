@@ -1,29 +1,24 @@
 # Step by step: a compliant VM-backed hosted cluster
 
-> **Scope: compliant builds only.** This is for a compliant hub or cluster:
-> FIPS, root disks encrypted over Tang, storage over TLS only, node hardening,
-> and the compliance stack with its scans and `verify.sh`. It does not describe a
-> standard hub or cluster. Steps that differ for one, such as leaving out the
-> compliance marker or encryption, are not covered, and following these steps
-> will turn the compliance parts on. (The one place this document departs from
-> that list is the workers' disk encryption, step 5.)
+> **Compliant builds only.** This covers a compliant hub or cluster: FIPS,
+> root disks encrypted over Tang, storage over TLS only, node hardening, and
+> the compliance stack with its scans and `verify.sh`. It does not cover a
+> standard hub or cluster. Following these steps turns the compliance parts
+> on.
 
 The long version of Part D of [BUILD-CHECKLIST.md](BUILD-CHECKLIST.md): a hosted
-cluster whose workers are **KubeVirt VMs** running on another cluster, the
+cluster whose workers are **KubeVirt VMs** on another cluster, the
 **hypervisor**, instead of bare-metal nodes. `andalusia` is the example: its
 control plane is on `compliant-dev-infra`, its workers are VMs on
-`compliant-dev-workload0`, and one pool of them gets H100s passed through. This
-document covers only what differs from
-[STEPS-HOSTED-CLUSTER.md](STEPS-HOSTED-CLUSTER.md), and sends you back to it for
-the rest. One step is one action in one place. Each says **Where**, **Do** and
-**Done when**. The reasons are in
-[HUB-AND-CLUSTER-RUNBOOK.md](HUB-AND-CLUSTER-RUNBOOK.md) sections 6.7, 7 and the
-KubeVirt section after it, and the failure stories in its section 9.
+`compliant-dev-workload0`, and one pool gets H100s passed through. This covers
+only what differs from [STEPS-HOSTED-CLUSTER.md](STEPS-HOSTED-CLUSTER.md); use
+that for the rest. Each step has **Where**, **Do** and **Done when**. Reasons are
+in [HUB-AND-CLUSTER-RUNBOOK.md](HUB-AND-CLUSTER-RUNBOOK.md) sections 6.7, 7 and
+the KubeVirt section after it; failure stories are in its section 9.
 
-**This has not been followed cold.** It was written from the runbook, andalusia's
-real values and the repos on 2026-12-18. andalusia was built once on this
-design and rebuilt once (2026-12-15); nobody has built a second VM-backed
-cluster from a document.
+Not yet followed cold. Written from the runbook, andalusia's values and the repos
+as of 2026-12-18. andalusia was built once and rebuilt once (2026-12-15); nobody
+has built a second VM-backed cluster from a document.
 
 ## What is different from a bare-metal hosted cluster
 
@@ -42,14 +37,13 @@ cluster from a document.
 - The checklist's "Set up once" block. `<hub>` is the hub, `<hyp>` the
   hypervisor, `<cluster>` the new cluster. Also `HYP=$KUBE_PATH/kubeadmin-<hyp>`.
 - **The hub passes `verify.sh`**, as in STEPS-HOSTED-CLUSTER.md "Before step 1".
-- **A hypervisor cluster exists and is compliant.** It is a hosted workload
-  cluster of the hub with OpenShift Virtualization, built with
-  STEPS-HOSTED-CLUSTER.md (for `compliant-dev-workload0` the nodes are SD665s
-  with H100s and SD530 general workers). If the VMs will hold GPUs, the
-  hypervisor also needs the GPU passthrough set up: runbook section 7. Its
-  golden images (the base disks VMs clone) must have imported, and its registry
-  allowlist must name repositories, not whole registries:
-  [STEPS-REGISTRY-ALLOWLIST.md](STEPS-REGISTRY-ALLOWLIST.md), Part 2 and Part 1.
+- **A compliant hypervisor cluster exists.** It is a hosted workload cluster of
+  the hub with OpenShift Virtualization, built with STEPS-HOSTED-CLUSTER.md (for
+  `compliant-dev-workload0`: SD665s with H100s, and SD530 general workers).
+  - If the VMs will hold GPUs, set up GPU passthrough on it (runbook section 7).
+  - Its golden images (the base disks VMs clone) must have imported, and its
+    registry allowlist must name repositories, not whole registries
+    ([STEPS-REGISTRY-ALLOWLIST.md](STEPS-REGISTRY-ALLOWLIST.md), Parts 2 and 1).
 - **The hypervisor has room.** A GPU VM with 1Gi hugepages needs them reserved
   on the hypervisor's nodes at boot (`91-hugepages-1g`, 136Gi on each
   SD665). Check what is free before choosing sizes:
@@ -70,25 +64,27 @@ KUBECONFIG=$HYP oc get vmi -A
 **Do:** write down:
 
 - **The name, and the hypervisor** it runs on.
-- **The pools.** **Always include a pool with no GPUs that stays up** (andalusia's
-  `cpu` pool: 16 vCPUs, 32Gi, pinned to the hypervisor's general workers).
-  Without it the whole cluster stops whenever the GPU VM is stopped: no scans,
-  no file integrity, no audit forwarding, and every Argo application for it
-  reads `Unknown` (MOC-issues #871). For a GPU pool: vCPUs, memory, disk size,
-  how many GPUs (andalusia: 64 vCPUs, 128Gi, 300Gi disk, 4 H100s), and whether it
-  starts at **0 replicas**. A GPU pool costs money while its VM exists.
+- **The pools.**
+  - Always include a pool with no GPUs that stays up (andalusia's `cpu` pool: 16
+    vCPUs, 32Gi, pinned to the hypervisor's general workers). Without it the
+    whole cluster stops whenever the GPU VM is stopped: no scans, no file
+    integrity, no audit forwarding, and every Argo application reads `Unknown`
+    (MOC-issues #871).
+  - For a GPU pool: vCPUs, memory, disk size, how many GPUs (andalusia: 64
+    vCPUs, 128Gi, 300Gi disk, 4 H100s), and whether it starts at 0 replicas. A
+    GPU pool costs money while its VM exists.
 - **Three networks that must not overlap the hypervisor's:** the cluster
   network, the service network, and the machine network (the hypervisor's pod
-  network, which the chart does not
-  default for you: andalusia sets it explicitly, and moves its own cluster network
-  and service network off the default ranges so neither overlaps).
-- **Two addresses.** The **API address** comes from the **hub's** pool. The
-  **ingress address** comes from the **hypervisor's** MetalLB pool (they are
-  different clusters). Both must be free; check the network record in oac-apps
-  the hub's and the hypervisor's `metallb.yaml` and `hcp-config.yaml` and every
-  hosted cluster's `services.APIServer.ipAddress` and `ingress.ipAddress`. The
-  document `docs/network-inventory-and-configuration.md` in oac-apps does not list
-  them.
+  network). The chart does not default the machine network. andalusia sets it
+  explicitly and moves its cluster and service networks off the default ranges.
+- **Two addresses,** both free:
+  - the API address comes from the hub's pool;
+  - the ingress address comes from the hypervisor's MetalLB pool (a different
+    cluster).
+
+  `docs/network-inventory-and-configuration.md` in oac-apps does not list them.
+  Check the hub's and the hypervisor's `metallb.yaml` and `hcp-config.yaml`, and
+  every hosted cluster's `services.APIServer.ipAddress` and `ingress.ipAddress`.
 - The OpenShift release (channel and image).
 
 **Done when:** each has an answer in the issue.
@@ -228,11 +224,11 @@ The reasons, so nobody "tidies" them away:
   the hub router's wildcard, which does not serve :6443, and no node ever joins.
 - **`evictionStrategy: None`.** A GPU VM cannot live-migrate, and with
   HyperShift's default a hypervisor drain waits forever on CAPK. With `None` the
-  drain shuts the VM down and KubeVirt restarts it on the other node (the
-  Machine may then show Failed: the row in runbook section 9.1). Leave `autoRepair` off.
-- **`hugepages: 1Gi` on a GPU pool.** Without them a large VM with passed-through
-  GPUs starts in about 19 s, outlasting virt-handler's timeout, and hot-plug
-  fails. With them it starts in 5 to 7 s.
+  drain shuts the VM down and KubeVirt restarts it on the other node; the
+  Machine may then show Failed (runbook 9.1). Leave `autoRepair` off.
+- **`hugepages: 1Gi` on a GPU pool.** Without them a large VM with
+  passed-through GPUs takes about 19 s to start, which outlasts virt-handler's
+  timeout, and hot-plug fails. With them it takes 5 to 7 s.
 - **`maxSurge: 0` on the GPU pool.** A replacement VM cannot start while the old
   one holds the GPUs.
 - **Scaling the GPU pool is a git change.** Halting the VM by hand does not
@@ -241,16 +237,17 @@ The reasons, so nobody "tidies" them away:
 - **A GPU VM over 63 vCPUs needs `maxHotplugRatio: 1`** on the hypervisor's
   HyperConverged (runbook 7, item 2), or QEMU refuses it GPUs.
 
-**Worker disk encryption: not in the guest.** The chart's `rootDiskEncryption`
-applies to Agent pools only; a VM's disk is a file on the hypervisor's
+**Worker disk encryption is not in the guest.** The chart's `rootDiskEncryption`
+applies to Agent pools only. A VM's disk is a file on the hypervisor's
 FlashBlade class (NFS over TLS), encrypted at rest by the FlashBlade (CMVP
-#5000), and the guest does not encrypt it. **This departs from the root
-encryption the bare-metal clusters have, and there is no entry for it in
-`EXCEPTIONS.md`.** Record it there, or decide it is not needed, before this is
-presented as a compliant cluster. The repo marks CMVP #5000 as **assumed**
-to cover the FlashBlade's controllers,
-so say so in the entry; at-rest encryption itself is confirmed enabled, AES-256-XTS
-(ops-issues #1742). Not checked: whether the authorizing official has accepted this.
+#5000), and the guest does not encrypt it.
+
+This departs from the root encryption the bare-metal clusters have, and
+`EXCEPTIONS.md` has no entry for it. Record it there, or decide it is not
+needed, before presenting this as a compliant cluster. The repo marks CMVP #5000
+as assumed to cover the FlashBlade's controllers; say so in the entry. At-rest
+encryption is confirmed enabled, AES-256-XTS (ops-issues #1742). Not checked:
+whether the authorizing official has accepted this.
 
 **Done when:** the PR is open and its checks pass.
 
@@ -264,29 +261,30 @@ so say so in the entry; at-rest encryption itself is confirmed enabled, AES-256-
 Copy them and change names, role ARNs (`eso-<cluster>`, `cert-manager-<cluster>`),
 `clusterDomain`, and `securedCluster.clusterName`. The rules:
 
-- **`namespace-guardrails-app.yaml` needs `metallb-system: null`** (andalusia's lines
-  12-15), or the shared guardrails apply a quota to a namespace the cluster does
-  not have and the sync fails in its first wave. It also needs entries for
-  `<cluster>`, `open-cluster-management-<cluster>`, `nvidia-gpu-operator` and
-  `openshift-nfd`: rename andalusia's.
-- **Do the hub-side lists in this PR too** (STEPS-HOSTED-CLUSTER.md step 13.3), not
-  after the cluster exists: the cluster's Argo apps and its audit forwarding need
+- **`namespace-guardrails-app.yaml` needs `metallb-system: null`** (andalusia's
+  lines 12-15). Otherwise the shared guardrails apply a quota to a namespace the
+  cluster does not have, and the sync fails in its first wave. It also needs
+  entries for `<cluster>`, `open-cluster-management-<cluster>`,
+  `nvidia-gpu-operator` and `openshift-nfd`: rename andalusia's.
+- **Do the hub-side lists in this PR too** (STEPS-HOSTED-CLUSTER.md step 13.3),
+  not after the cluster exists. The cluster's Argo apps and audit forwarding need
   them. For andalusia they are `audit-logging.yaml`, `etcd-backup.yaml` and
-  `namespace-guardrails-app.yaml` (entries `<cluster>`, `klusterlet-<cluster>` and
-  `clusters-<cluster>`); it is **not** in `platform-hardening.yaml`'s
-  `routeAnnotations.rateLimit.clusters` or `ipAllowlists.vpn.clusters`, so those
-  two are not needed for a VM cluster (not checked beyond andalusia).
+  `namespace-guardrails-app.yaml` (entries `<cluster>`, `klusterlet-<cluster>`
+  and `clusters-<cluster>`). It is not in `platform-hardening.yaml`'s
+  `routeAnnotations.rateLimit.clusters` or `ipAllowlists.vpn.clusters`, so a VM
+  cluster does not need those two (not checked beyond andalusia).
 - **No Portworx and no nfs-tls.** The cluster has no storage of its own to
-  encrypt over TLS; nfs-tls goes only to Portworx clusters.
-- **`nvidia-gpu-operator` and `nfd-operator` only if the cluster has GPUs.** The
-  GPU Operator here runs in **container mode** (`sandboxWorkloads` off): inside
-  the VM the GPUs go to pods, the driver is built in the guest. That is the
-  opposite of the hypervisor's `vm-passthrough`. The file's existence puts the
-  cluster in `compliance-gpu-clusters`. Do **not** add the `feature-gpu` label:
-  that placement also installs RHOAI, serverless, service mesh and Kueue.
-  `nfd-operator.yaml` `enableTaints` is **true** only because the `cpu` pool gives
-  platform pods somewhere to go; with a GPU-only cluster it must be false.
-- **Its own compliance values**, or the scan fails `banner-or-login-template-set`,
+  encrypt; nfs-tls goes only to Portworx clusters.
+- **`nvidia-gpu-operator` and `nfd-operator` only if the cluster has GPUs.**
+  - The GPU Operator runs in container mode (`sandboxWorkloads` off): inside the
+    VM the GPUs go to pods and the driver is built in the guest. That is the
+    opposite of the hypervisor's `vm-passthrough`.
+  - The file's existence puts the cluster in `compliance-gpu-clusters`. Do not
+    add the `feature-gpu` label: that placement also installs RHOAI, serverless,
+    service mesh and Kueue.
+  - `nfd-operator.yaml` `enableTaints` is true only because the `cpu` pool gives
+    platform pods somewhere to go. On a GPU-only cluster it must be false.
+- **Its own compliance values,** or the scan fails `banner-or-login-template-set`,
   `openshift-motd-exists` and `resource-requests-quota`: the use notice
   (`platform-hardening`), guardrails for its namespaces, quotas for
   `nvidia-gpu-operator` and `openshift-nfd`, and `external-secrets`.
@@ -379,27 +377,31 @@ halting: a halt held only in cluster state is lost at the next template change.
 
 **Do:**
 
-1. **On the hypervisor**, `clusters-<cluster>` is created by the
-   `hostedClusters` entry from step 4 and needs a **quota only**: HyperShift's
-   virt-launcher NetworkPolicy is already there. Add
-   `guardrails.clusters-<cluster>.quota` to the hypervisor's
-   `values/<hub>/<hyp>/namespace-guardrails-app.yaml`, copying
-   `clusters-andalusia` (pods 20, pvc 50, requests.storage 4Ti, services 5,
-   nodeports 4, loadbalancers 2). It needs `services.loadbalancers` of at least 1
-   and `services.nodeports` of at least 2 for the mirrored router Service, and
-   room for two launchers during a Replace roll. The hub has its own separate
-   `clusters-<cluster>` entry (step 12.2). The route annotations on its
-   `default-ingress-passthrough` route come from the ACM policy by themselves.
+1. **On the hypervisor,** the `hostedClusters` entry from step 4 creates
+   `clusters-<cluster>`. It needs a quota only; HyperShift's virt-launcher
+   NetworkPolicy is already there.
+   - Add `guardrails.clusters-<cluster>.quota` to the hypervisor's
+     `values/<hub>/<hyp>/namespace-guardrails-app.yaml`, copying
+     `clusters-andalusia` (pods 20, pvc 50, requests.storage 4Ti, services 5,
+     nodeports 4, loadbalancers 2).
+   - It needs `services.loadbalancers` of at least 1 and `services.nodeports` of
+     at least 2 for the mirrored router Service, and room for two launchers
+     during a Replace roll.
+   - The hub has its own separate `clusters-<cluster>` entry (step 12.2).
+   - The route annotations on its `default-ingress-passthrough` route come from
+     the ACM policy.
 2. **ACS, scan, verify, baseline:** exactly STEPS-HOSTED-CLUSTER.md steps 13
    (hub-side lists), 14 and 15. The expected failing rules are the hosted
    cluster's two.
 3. **After every restart of a VM cluster, re-initialise AIDE** in the guest
-   (`compliance/tools/aide-reinit.sh`, plan first, then `--apply`, with the guest's kubeconfig): the GPU driver rebuild changes files.
-4. **On the hypervisor,** `verify.sh` would fail T-17 (billing) for the VM's GPUs.
-   `GPU_CLAIM_ALLOW_NS` is a **regex**, and setting it replaces the default
-   (`^clusters-andalusia$`, applied only when it is unset on compliant-dev-workload0).
-   For a second VM cluster set `GPU_CLAIM_ALLOW_NS='^clusters-(andalusia|<cluster>)$'`,
-   or change the default in `verify.sh` (line 2101), so the VMs WARN instead.
+   (`compliance/tools/aide-reinit.sh`, plan first, then `--apply`, with the
+   guest's kubeconfig). The GPU driver rebuild changes files.
+4. **On the hypervisor,** `verify.sh` fails T-17 (billing) for the VM's GPUs.
+   `GPU_CLAIM_ALLOW_NS` is a regex, and setting it replaces the default
+   (`^clusters-andalusia$`, applied only when it is unset on
+   compliant-dev-workload0). For a second VM cluster, either set
+   `GPU_CLAIM_ALLOW_NS='^clusters-(andalusia|<cluster>)$'` or change the default
+   in `verify.sh` (line 2101), so the VMs WARN instead.
 
 **Done when:** the cluster verifies with the hosted cluster's two expected
 rules, and the hypervisor's `verify.sh` has no new FAIL.
@@ -410,21 +412,21 @@ These are all things that happened to andalusia:
 
 - **The OAuth form instead of SSO, nodes at 0, every Argo app `Unknown`.** The
   cluster has no worker. Check the VM:
-  `KUBECONFIG=$HYP oc -n clusters-<cluster> get vm,vmi`. **If it is `Paused`
-  (`PausedIOError`)**, the hypervisor node lost its NFS server for a while
-  (2026-12-17: 37 to 45 minutes on the SD530s' storage path, then NFSv4 state
-  recovery failed with -22) and QEMU's open disk image is dead. The VM stays
-  paused until it is restarted: `virtctl -n clusters-<cluster> restart <vm>`. The
-  node rejoins in about two minutes and SSO returns a few minutes later. This is
-  why the `cpu` pool and its disk matter: the VM's disk is an NFS file.
+  `KUBECONFIG=$HYP oc -n clusters-<cluster> get vm,vmi`.
+  - If it is `Paused` (`PausedIOError`), the hypervisor node lost its NFS server
+    for a while and QEMU's open disk image is dead. It stays paused until
+    restarted: `virtctl -n clusters-<cluster> restart <vm>`. The node rejoins in
+    about two minutes and SSO returns a few minutes later.
+  - This is why the `cpu` pool and its disk matter: the VM's disk is an NFS file.
 - **A drain of a hypervisor node leaves a Machine Failed.** Clear it by hand
-  (runbook 9.1, the KubeVirt rows: remove the Machine's `status.failureReason` and
-  `failureMessage` on the hub). With `evictionStrategy: None` the VM should restart on its own.
-- **A replacement VM will not start,** a rolling update stalls: the GPU pool's
-  `maxSurge: 0` is what prevents a deadlock; if the old VM is stuck, delete its
+  (runbook 9.1, the KubeVirt rows): remove the Machine's `status.failureReason`
+  and `failureMessage` on the hub. With `evictionStrategy: None` the VM should
+  restart on its own.
+- **A rolling update stalls because a replacement VM will not start.** The GPU
+  pool's `maxSurge: 0` prevents the deadlock. If the old VM is stuck, delete its
   VMI by hand.
-- **After deleting a HostedCluster to rebuild it under the same name:** runbook
-  6.7. Delete any LoadBalancer Service left in `clusters-<cluster>` on the
+- **After deleting a HostedCluster to rebuild it under the same name** (runbook
+  6.7): delete any LoadBalancer Service left in `clusters-<cluster>` on the
   hypervisor, or the new router's address stays `AllocationFailed`.
 
 ## What you have now

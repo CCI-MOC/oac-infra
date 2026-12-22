@@ -1,33 +1,30 @@
 # Step by step: a compliant hosted workload cluster on a hub
 
-> **Scope: compliant builds only.** This is for a compliant hub or cluster:
-> FIPS, root disks encrypted over Tang, storage over TLS only, node hardening,
-> and the compliance stack with its scans and `verify.sh`. It does not describe a
-> standard hub or cluster. Steps that differ for one, such as leaving out the
-> compliance marker or encryption, are not covered, and following these steps
-> will turn the compliance parts on.
+> **Compliant builds only.** This covers a compliant hub or cluster: FIPS,
+> root disks encrypted over Tang, storage over TLS only, node hardening, and
+> the compliance stack with its scans and `verify.sh`. It does not cover a
+> standard hub or cluster. Following these steps turns the compliance parts
+> on.
 
 The long version of Part B of [BUILD-CHECKLIST.md](BUILD-CHECKLIST.md): a
 cluster whose control plane runs on the hub and whose workers are bare-metal
-nodes, from the decision to build it to a scanned, verified cluster. One step
-is one action in one place. Each says **Where**, **Do** and **Done when**. The
-reasons and the failure stories are in
-[HUB-AND-CLUSTER-RUNBOOK.md](HUB-AND-CLUSTER-RUNBOOK.md) sections 5 and 6;
-section numbers like 6.3 are its. It is written to follow
+nodes, from the decision to build to a scanned, verified cluster. It follows
 [STEPS-HUB-BUILD.md](STEPS-HUB-BUILD.md) and
-[STEPS-HUB-COMPLIANCE.md](STEPS-HUB-COMPLIANCE.md), and the node-level steps
-reuse [STEPS-HUB-WORKER.md](STEPS-HUB-WORKER.md).
-A hosted cluster whose workers are VMs on another cluster is a different build:
-see [STEPS-VM-HOSTED-CLUSTER.md](STEPS-VM-HOSTED-CLUSTER.md).
+[STEPS-HUB-COMPLIANCE.md](STEPS-HUB-COMPLIANCE.md), and its node-level steps
+reuse [STEPS-HUB-WORKER.md](STEPS-HUB-WORKER.md). For VM workers see
+[STEPS-VM-HOSTED-CLUSTER.md](STEPS-VM-HOSTED-CLUSTER.md). Each step has
+**Where**, **Do** and **Done when**. Reasons and failure stories are in
+[HUB-AND-CLUSTER-RUNBOOK.md](HUB-AND-CLUSTER-RUNBOOK.md) sections 5 and 6;
+section numbers like 6.3 are its.
 
-**This one has not been followed cold.** It was written from the runbook, the
-repos as they are on 2026-12-18, and two real clusters' values
-(`se-prod-workload0` and `compliant-dev-workload0`). **Copy the registry
-allowlist from compliant-dev-infra, not from se-prod-hub:** se-prod-hub's still
-names whole registries, which `verify.sh` T-32 fails
-([STEPS-REGISTRY-ALLOWLIST.md](STEPS-REGISTRY-ALLOWLIST.md)). Many of its middle steps
-are by hand because no tool knows a cluster's values. Where a step says "not
-checked", that is the part to watch.
+Not yet followed cold. Written from the runbook, the repos as of 2026-12-18 and
+two real clusters' values (`se-prod-workload0` and `compliant-dev-workload0`).
+Many middle steps are by hand because no tool knows a cluster's values. "Not
+checked" marks the part to watch.
+
+Copy the registry allowlist from compliant-dev-infra, not se-prod-hub. The
+se-prod-hub one still names whole registries, which `verify.sh` T-32 fails
+([STEPS-REGISTRY-ALLOWLIST.md](STEPS-REGISTRY-ALLOWLIST.md)).
 
 ## Before step 1
 
@@ -53,14 +50,14 @@ oc get validatingadmissionpolicybinding compliant-hosted-clusters \
   prefixes; cert-manager allowed to answer DNS-01 there; wildcards to the
   hosted-clusters router; and, when the hub's apps certificate is publicly
   issued, `forwarder.remote.hubIngressCA: false` in the compliance values.
-  They were part of building the hub. If one is missing, the cluster's control
-  plane starts and then cannot be reached.
+  They are built with the hub. If one is missing, the control plane starts and
+  cannot be reached.
 - **The hub's `router-hosted-clusters` Service holds its pinned MetalLB
-  address.** If the Service and the pool were created in the same second at
-  bootstrap, the Service can take an address from the default pool instead, and
-  MetalLB never moves it: the agents then cannot download their ignition.
-  Check `oc -n openshift-ingress get svc router-hosted-clusters`; if it is
-  wrong, delete the Service and let the ingress operator recreate it.
+  address.** If the Service and the pool were created in the same second, the
+  Service can take a default-pool address that MetalLB never moves, and the
+  agents cannot download their ignition. Check
+  `oc -n openshift-ingress get svc router-hosted-clusters`. If it is wrong,
+  delete the Service and let the ingress operator recreate it.
 
 **Done when:** all of that checks out.
 
@@ -322,19 +319,19 @@ clusterLabels:
 Rules that cost time before:
 
 - **One storage NIC with `never-default`** (the `80-storage-never-default`
-  entry), or a reboot can put `br-ex` on the wrong NIC. **List every candidate
-  storage NIC the model could use**, as the sibling does (two names for the same
-  SD530). What actually holds it after install is the cluster's NNCP, not this
-  file (runbook 6.3), but this file is what makes the first boot right.
+  entry), or a reboot can put `br-ex` on the wrong NIC. List every candidate
+  storage NIC the model could use, as the sibling does (two names for the same
+  SD530). The cluster's NNCP holds it after install (runbook 6.3); this file
+  makes the first boot right.
 - **The `agentLabelSelector` must match only this cluster's Agents.** It is how
   a pool binds to hardware.
 - **Root disk encryption is on by default** when the hub-level
   `hosted-clusters/<hub>/values.yaml` sets `rootDiskEncryption.clevis` (Tang
   servers and thumbprints): the chart gives every Agent pool a
-  `98-root-luks-tang` entry. A pool opts out with `rootDiskEncryption: false`,
-  and **a hub whose values do not set it builds unencrypted workers without
-  saying so**. Check the hub's file has it (STEPS-HUB-BUILD.md step 17b). This
-  applies only at a node's first boot and wipes the disk.
+  `98-root-luks-tang` entry. A pool opts out with `rootDiskEncryption: false`.
+  **A hub whose values do not set it builds unencrypted workers without saying
+  so.** Check the hub's file has it (STEPS-HUB-BUILD.md step 17b). It applies
+  only at a node's first boot, and wipes the disk.
 - Hold this PR until step 7 is done: Argo starts the control plane as soon as
   the entry exists.
 
@@ -342,39 +339,46 @@ Rules that cost time before:
 For `se-prod-workload0` these are `cert-manager`, `cluster-certificates`,
 `external-secrets`, `metallb`, `nfs-tls`, `object-storage-proxy`,
 `portworx`, `platform-hardening`, `compliance-operator`,
-`namespace-guardrails-app`, `rhacs` and `user-projects`; that cluster is a
-virtualisation cluster, so it also has (`openshift-virtualization`, `hypervisor-cluster`,
-`connectivity-link`, `cluster-observability-operator`). Copy the ones the
-sibling has for the same kind of cluster and change names, addresses, roles
-and zones. **Storage on a hosted cluster is TLS-only from the first volume**,
-as on the hub: `portworx.yaml` and `nfs-tls.yaml` go in together.
+`namespace-guardrails-app`, `rhacs` and `user-projects`. As a virtualisation
+cluster it also has `openshift-virtualization`, `hypervisor-cluster`,
+`connectivity-link` and `cluster-observability-operator`. Copy the ones a
+sibling of the same kind has, and change names, addresses, roles and zones.
+Storage is TLS-only from the first volume, as on the hub: `portworx.yaml` and
+`nfs-tls.yaml` go in together.
 
-Files that carry cluster-specific data and must be changed: `external-secrets`
-(`roleArn` `eso-<cluster>`), `cert-manager` (`roleArn` `cert-manager-<cluster>`),
-`cluster-certificates` (`clusterDomain`), `metallb` (`addressPools`), `rhacs`
-(`securedCluster.clusterName`) and `platform-hardening` (banner text). Which
-hub-side components a cluster gets is set by its `clusterLabels`
-(`massopen.cloud/feature-*`: gpu, github-oauth, portworx, virtualization,
-rossoctl, hypervisor, metallb, connectivity-link), which patch-operator puts on
-the ManagedCluster: check with `oc get managedcluster <cluster> --show-labels`.
+Files that carry cluster-specific data to change:
+
+- `external-secrets`: `roleArn` `eso-<cluster>`
+- `cert-manager`: `roleArn` `cert-manager-<cluster>`
+- `cluster-certificates`: `clusterDomain`
+- `metallb`: `addressPools`
+- `rhacs`: `securedCluster.clusterName`
+- `platform-hardening`: banner text
+
+The cluster's `clusterLabels` (`massopen.cloud/feature-*`: gpu, github-oauth,
+portworx, virtualization, rossoctl, hypervisor, metallb, connectivity-link)
+set which hub-side components it gets. patch-operator puts them on the
+ManagedCluster; check with `oc get managedcluster <cluster> --show-labels`.
+
 The API and ingress addresses come from the hub's network record
-(`docs/network-inventory-and-configuration.md` in oac-apps) and must be free and
-inside the hub's cluster network. `<zone>` in the DNS records is the hub's
-`baseDomain`; the real `compliant-dev-workload0` has no `dns.records`, only
-`dns.enabled` and `dns.autoGenerate`, so the two records may not be needed
-(not checked).
+(`docs/network-inventory-and-configuration.md` in oac-apps). They must be free
+and inside the hub's cluster network. `<zone>` in the DNS records is the hub's
+`baseDomain`. `compliant-dev-workload0` has no `dns.records`, only
+`dns.enabled` and `dns.autoGenerate`, so the two records may not be needed (not
+checked).
 
-**The image allowlist and the samples registry.** The allowlist is set once for
-the hub, in `hosted-clusters/<hub>/values.yaml`, not here, and it lists
-repositories, never a whole registry: no bare `quay.io`, `nvcr.io`, `docker.io`
-or `ghcr.io`, and every entry that is not a Red Hat registry needs a line in
-`compliance/tests/image-fips-accepted.txt`. This cluster must not need more than
-it allows. Check what it runs (step 1 of
-[STEPS-REGISTRY-ALLOWLIST.md](STEPS-REGISTRY-ALLOWLIST.md)), and set
-`imageConfig.samplesRegistry: registry.redhat.io` in the cluster's
-`platform-hardening.yaml`, or the samples operator wants a bare `quay.io`. A
-virtualization cluster also has golden-image importers that can stick; the same
-document's Part 2 covers them.
+**The image allowlist and the samples registry.**
+
+- The allowlist is set once for the hub, in `hosted-clusters/<hub>/values.yaml`,
+  not here. It lists repositories, never a whole registry (no bare `quay.io`,
+  `nvcr.io`, `docker.io` or `ghcr.io`), and every entry that is not a Red Hat
+  registry needs a line in `compliance/tests/image-fips-accepted.txt`.
+- This cluster must not need more than the allowlist has. Check what it runs
+  (step 1 of [STEPS-REGISTRY-ALLOWLIST.md](STEPS-REGISTRY-ALLOWLIST.md)).
+- Set `imageConfig.samplesRegistry: registry.redhat.io` in the cluster's
+  `platform-hardening.yaml`, or the samples operator wants a bare `quay.io`.
+- A virtualization cluster also has golden-image importers that can stick; that
+  document's Part 2 covers them.
 
 **Done when:** the PR is open and its checks pass. The `rhacs` file is the same
 one step 13 item 2 mentions: write it here. Not checked: which of these
@@ -559,18 +563,21 @@ HUB_KUBECONFIG=$HUB KUBECONFIG=$W0 ./verify.sh
 `HUB_KUBECONFIG` is needed: a hosted cluster's control-plane checks, its Central
 and its etcd backups are all read from the hub.
 
-**Done when:** T-32 (registry exceptions) has no FAIL (a FAIL means a whole
-registry is on the allowlist; see
-[STEPS-REGISTRY-ALLOWLIST.md](STEPS-REGISTRY-ALLOWLIST.md)); on a virtualization
-cluster the golden-image DataVolumes are `Succeeded` (its Part 2); and you see
-**two distinct failing rules**, as on
-compliant-dev-workload0: `cluster-wide-proxy-set` (the same plan-of-action item
-as the hub) and `configure-network-policies-namespaces` (namespaces whose
-traffic has not been measured yet). Anything else is new: find out why.
+**Done when:**
+
+- T-32 (registry exceptions) has no FAIL. A FAIL means a whole registry is on
+  the allowlist; see [STEPS-REGISTRY-ALLOWLIST.md](STEPS-REGISTRY-ALLOWLIST.md).
+- On a virtualization cluster the golden-image DataVolumes are `Succeeded` (its
+  Part 2).
+- Exactly two rules fail, as on compliant-dev-workload0: `cluster-wide-proxy-set`
+  (the same plan-of-action item as the hub) and
+  `configure-network-policies-namespaces` (namespaces whose traffic has not been
+  measured yet). Anything else is new; find out why.
+
 The etcd-backup check fails until the cluster's first nightly snapshot has run
 (02:30 UTC). A `t19` failure such as `unencrypted filesystem(s): /dev/sdb
-ddf_raid_member` is **not** expected: it is old RAID metadata on a reused data
-disk, and the fix is `mdadm --stop` and `wipefs` on that disk (runbook 6.2).
+ddf_raid_member` is not expected. It is old RAID metadata on a reused data disk;
+run `mdadm --stop` and `wipefs` on that disk (runbook 6.2).
 
 Then keep the first results as the cluster's baseline:
 

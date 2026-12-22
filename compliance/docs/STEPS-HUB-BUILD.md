@@ -1,26 +1,21 @@
 # Step by step: build a compliant hub, up to a working cluster
 
-> **Scope: compliant builds only.** This is for a compliant hub or cluster:
-> FIPS, root disks encrypted over Tang, storage over TLS only, node hardening,
-> and the compliance stack with its scans and `verify.sh`. It does not describe a
-> standard hub or cluster. Steps that differ for one, such as leaving out the
-> compliance marker or encryption, are not covered, and following these steps
-> will turn the compliance parts on.
+> **Compliant builds only.** This covers a compliant hub or cluster: FIPS,
+> root disks encrypted over Tang, storage over TLS only, node hardening, and
+> the compliance stack with its scans and `verify.sh`. It does not cover a
+> standard hub or cluster. Following these steps turns the compliance parts
+> on.
 
-The long version of Part A of [BUILD-CHECKLIST.md](BUILD-CHECKLIST.md), from
-the decision to build up to a hub that is installed, reachable, running Argo
-CD and serving storage over TLS. Compliance (node hardening, AIDE, ACS, the
-scans) is the next document, once this one has been read cold. One step is
-one action in one place. Each says **Where**, **Do** and **Done when**. The
-reasons and failure stories are in
+The long version of Part A of [BUILD-CHECKLIST.md](BUILD-CHECKLIST.md): from the
+decision to build to a hub that is installed, reachable, running Argo CD and
+serving storage over TLS. Compliance (node hardening, AIDE, ACS, scans) is in
+[STEPS-HUB-COMPLIANCE.md](STEPS-HUB-COMPLIANCE.md). Each step has **Where**,
+**Do** and **Done when**. Reasons and failure stories are in
 [HUB-AND-CLUSTER-RUNBOOK.md](HUB-AND-CLUSTER-RUNBOOK.md) sections 1 to 4;
 section numbers like 4.2 are its.
 
-The style, and the corrections that came from reading the first of these
-cold, are in [STEPS-HUB-WORKER.md](STEPS-HUB-WORKER.md). **This one has not
-been followed cold.** It was written from the runbook, from the repos as they
-are on 2026-12-18, and from the worker add. Where a step says "not checked",
-that is the part to watch.
+Not yet followed cold. Written from the runbook, the repos as of 2026-12-18 and
+the worker add. "Not checked" marks the part to watch.
 
 ## Before step 1
 
@@ -78,28 +73,31 @@ issue, and name a reviewer on each. Most take days.
 | 2i | Nodes on the management network, inventory entries | `oac-infra` | #32 | nodes can ISO-boot |
 | 2j | A Keycloak client for the hub, redirect `https://oauth-openshift.apps.<hub domain>/oauth2callback/mocsso` | `moc-keycloak` `main.tf` | #68 | merged, and `cluster/<hub>/keycloak-oidc` exists in Secrets Manager (step 17 needs it) |
 
-**More in `moc-aws` than 2a to 2c.** A real hub (read from `se-prod-hub`) also
-has: an `<hub>-external-dns` IAM user with its three policies
-(`iam-users.tf`, `external-dns-policies.tf`); a cert-manager policy entry;
-the External Secrets prefixes (`eso_readable_secret_prefixes` for the
-external-dns user's secret, `eso_writable_secret_prefixes` for
-`cluster/<hub>/hostedcluster/`); and, in the zone, an `s3` record and the
-`hcp` and `hcp-int` wildcards as well as `api`, `api-int` and `*.apps`.
+**More in `moc-aws` than 2a to 2c.** `se-prod-hub` also has:
+
+- an `<hub>-external-dns` IAM user with three policies (`iam-users.tf`,
+  `external-dns-policies.tf`)
+- a cert-manager policy entry
+- External Secrets prefixes: `eso_readable_secret_prefixes` for the
+  external-dns user's secret, `eso_writable_secret_prefixes` for
+  `cluster/<hub>/hostedcluster/`
+- in the zone, an `s3` record and `hcp` and `hcp-int` wildcards, besides `api`,
+  `api-int` and `*.apps`
+
 Without these, `external-dns-operator.yaml`, `hcp-config.yaml` and the
-object-storage proxy in step 17 have nothing behind them. Ask for them in the
-same PRs, and copy `se-prod-hub`'s entries.
+object-storage proxy (step 17) have nothing behind them. Ask for them in the
+same PRs and copy `se-prod-hub`'s entries.
 
-Two details that cost time on earlier builds:
+Two things to get right:
 
-- The realm playbook gives a realm the FlashBlade's own self-signed
-  certificate, which is `CA:FALSE`. Storage over TLS needs a CA-marked one
-  (2f). Without it every S3 request returns 503 and NFS mounts refuse the
-  handshake. Generate it with the `openssl` command in BUILD.md's NFS TLS
-  notes, with the key made where it is imported, and import it through the
-  FlashBlade API with an admin token (runbook 2.6).
-- The storage VLAN must not hand out a gateway. When it did, its default route
-  sometimes won in early boot, the node could not reach Tang, and it stayed
-  at the disk unlock prompt.
+- The realm playbook gives the FlashBlade's own self-signed certificate
+  (`CA:FALSE`). Storage over TLS needs a CA-marked one (2f), or every S3 request
+  returns 503 and NFS mounts refuse the handshake. Generate it with the
+  `openssl` command in BUILD.md's NFS TLS notes, on the machine that imports it,
+  and import it through the FlashBlade API with an admin token (runbook 2.6).
+- The storage VLAN must not hand out a gateway. Otherwise its default route can
+  win in early boot, and the node cannot reach Tang and stays at the disk unlock
+  prompt.
 
 **Done when:** every row's "Done when" holds. You can carry on with steps 3 to
 9 while these are in review; 2a to 2c must be done before step 10.
@@ -116,8 +114,8 @@ failed. Each node needs:
   LVM Storage (the hosted clusters' etcd);
 - **Secure Boot off** (some Dell R440s would not boot the agent ISO with it
   on);
-- the right boot mode (an FC430 sled in UEFI mode with no hard disk in its
-  boot order dropped to GRUB; in legacy BIOS it installed);
+- the right boot mode (one sled model dropped to GRUB in UEFI mode with no hard
+  disk in its boot order, and installed in legacy BIOS);
 - DHCP on both ports: cluster network on port 1, storage VLAN untagged on
   port 2.
 
@@ -228,15 +226,18 @@ same BMCs**, so no node is claimed twice. Control-plane and worker groups may
 have different BMC passwords: keep them in separate groups, because the boot
 playbook stops at the first error across everything it runs (step 12).
 
-The BMC user is `root` and the password is read from the environment variable
-`BMC_PASSWORD` when the playbook runs. Which parent group a new hub goes under
-(`compliant_clusters` for `se-prod-hub` and `se-core`, `nist_clusters` for
-`compliant-dev-infra`) sets no variables; `check-node-lists.py` matches on the
-`cluster:` value only. `virtual_media_method: redfish` is what `se-prod-hub`'s
-Lenovo group sets; `compliant-dev-infra`'s Lenovo group leaves it unset, so it
-uses the default (`rdmount`). Use `redfish` unless a sibling of your hardware
-does not. For iDRAC groups the playbook reaches each BMC over ssh as an
-inventory host, so `sshpass` and a route to the BMCs are needed. Not checked.
+- The BMC user is `root`. The playbook reads the password from the environment
+  variable `BMC_PASSWORD`.
+- The parent group a new hub goes under (`compliant_clusters` for `se-prod-hub`
+  and `se-core`, `nist_clusters` for `compliant-dev-infra`) sets no variables.
+  `check-node-lists.py` matches on the `cluster:` value only.
+- `virtual_media_method: redfish` is what `se-prod-hub`'s Lenovo group sets.
+  `compliant-dev-infra`'s leaves it unset, so it uses the default (`rdmount`).
+  Use `redfish` unless a sibling of your hardware does not.
+- For iDRAC groups the playbook reaches each BMC over ssh as an inventory host,
+  so it needs `sshpass` and a route to the BMCs.
+
+Not checked.
 
 **Done when:** the PR is open and its checks pass.
 
@@ -312,9 +313,9 @@ Rules that cost time before:
   `credentials/<hub>/<hub>-key.pub` it points at exists only inside the build
   container, which `build.sh` fills from Secrets Manager (step 9).
 - `api_ip` and `ingress_ip` are on the cluster subnet.
-- `usbguard_enable: true` ships USBGuard in the install manifests. That is
-  built but **not yet proven on a real build**; if a node does not have it
-  afterwards, step 14 says what to do.
+- `usbguard_enable: true` ships USBGuard in the install manifests. It is built
+  but not yet proven on a real build; if a node lacks it afterwards, step 14
+  says what to do.
 
 **Do 8d:** in `docs/hardware-and-network-configuration.md`, add the hub's
 rows to the per-model node tables (`### R440s`, `### SD530s`). The columns are
@@ -397,13 +398,14 @@ Then the real run:
 AWS_PROFILE=<profile> ./build.sh <hub>
 ```
 
-**`-A` matters.** The last step copies the ISO to the boot server as you.
-Without a forwarded agent the build runs all the way, stores the kubeconfig,
-and then fails on the upload, which looks like a build failure. You also need
-to be in `wheel` on the boot server. **The real run replaces
-`cluster/<hub>/kubeadmin`** in Secrets Manager and the ISO on the boot server,
-so on a hub that is already running, do not do it. An ISO built with
-`NO_STORE=1` has credentials nobody kept: never install from it.
+- **Use `-A`.** The last step copies the ISO to the boot server as you. Without
+  a forwarded agent the build runs to the end, stores the kubeconfig, then fails
+  on the upload, which looks like a build failure. You also need to be in
+  `wheel` on the boot server.
+- **A real run replaces `cluster/<hub>/kubeadmin`** in Secrets Manager and the
+  ISO on the boot server, so do not run it on a hub that is already running.
+- An ISO built with `NO_STORE=1` has credentials nobody kept. Never install from
+  it.
 
 **Done when:** it prints `ISO generated successfully`, then the copy line, and
 `<hub>-agent.x86_64.iso` is in `/srv/boot` on the boot server.
@@ -488,13 +490,18 @@ oc get mc | grep -i usbguard
 ```
 
 **Done when:** `verify-compliance-hub.sh` exits 0 and the six nodes are Ready.
-If a check fails, reinstall; do not patch around it. If USBGuard is missing
-(this is the unproven part), apply it as the runbook's section 4.4 says: pause
-the master pool, apply `usbguard-enable-machineconfig.yaml` from oac-apps
-`bootstrap/machineconfigs/` (and `usbguard-enable-worker-machineconfig.yaml`
-for the workers), wait for a new rendered config, unpause. **Do not apply
-`nr-cpus-machineconfig.yaml`**, which is in the same directory (runbook 4.4). Do it
-now, while the hub is empty and each reboot is cheap.
+If a check fails, reinstall; do not patch around it.
+
+If USBGuard is missing (the unproven part), apply it as runbook 4.4 says, now,
+while the hub is empty and each reboot is cheap:
+
+1. Pause the master pool.
+2. Apply `usbguard-enable-machineconfig.yaml` from oac-apps
+   `bootstrap/machineconfigs/`, and `usbguard-enable-worker-machineconfig.yaml`
+   for the workers.
+3. Wait for a new rendered config, then unpause.
+
+Do not apply `nr-cpus-machineconfig.yaml` from the same directory (runbook 4.4).
 
 ## Part 4. Identity, Argo and storage
 
@@ -545,14 +552,18 @@ networks and namespaces change. The commit message rules are in
 [STEPS-HUB-WORKER.md](STEPS-HUB-WORKER.md) step 6.
 
 **Read this first: the marker turns on the compliance components, and one of
-them reboots every node.** `nfs-tls` and `platform-hardening`, which this step
-and step 19 need, are generated only for a hub that has
-`hosted-clusters/<hub>/compliance.yaml` (the "marker": a comment-only file,
-copy `hosted-clusters/se-prod-hub/compliance.yaml`). The same marker turns on
-the compliance operator, file integrity, the audit and etcd-backup charts, ACS
-and node hardening (about 380 MachineConfigs, every node rebooting once, about
-10 minutes each). So **pause both machine config pools before this PR merges**,
-and leave them paused until the next document says to unpause them:
+them reboots every node.**
+
+- `nfs-tls` and `platform-hardening` (this step and step 19 need them) are
+  generated only for a hub with `hosted-clusters/<hub>/compliance.yaml`, the
+  "marker". It is a comment-only file; copy
+  `hosted-clusters/se-prod-hub/compliance.yaml`.
+- The same marker turns on the compliance operator, file integrity, the audit
+  and etcd-backup charts, ACS and node hardening: about 380 MachineConfigs, every
+  node rebooting once, about 10 minutes each.
+
+So **pause both machine config pools before this PR merges**, and leave them
+paused until the next document says to unpause them:
 
 ```
 export KUBECONFIG=$HUB
