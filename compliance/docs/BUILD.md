@@ -34,7 +34,7 @@ The build cannot start without these.
 |---|---|---|---|
 | P1 | The compliance charts merged into the repo the hub's ArgoCD reads (`CCI-MOC/oac-apps` `main`, or a separate repo) | The ApplicationSets point at `main`. The hosted-cluster changes (`hosted-cluster-nodepool-config`) are needed too | oac-apps maintainers |
 | P2 | Branch protection and required review on that repo's `main` | Whoever can merge can change the compliant hub (CM-3/CM-5, 3.4.3/3.4.5) | oac-apps maintainers |
-| P3 | How the hub's API audit settings are delivered (`patches/0001`, `cluster-certificates`) | Otherwise ArgoCD resets the audit profile to `Default`. On the first test hub, `platform-hardening` `apiServerAudit` sets it and `cluster-certificates` leaves the APIServer alone (`certificates.api` off). A hub that turns on the API certificate needs another way | oac-apps maintainers |
+| P3 | `cluster-certificates` sets the hub's audit profile, etcd encryption and API certificate on the one APIServer object (oac-apps #488) | Two Applications applying that object overwrite each other, and kube-apiserver rolls a new revision each time | oac-apps maintainers |
 | P4 | Which workloads hold CUI or ePHI, and so which hub is compliant | Decides whether this hub is needed at all | Compliance office |
 | P5 | The approved system-use notice text | `platform-hardening` will not render without it | Legal or compliance office |
 | P6 | The registry allowlist inventory: repositories, not whole registries, each with a recorded FIPS decision (`image-fips-accepted.txt`) | A missing repository stops pods pulling; a whole registry fails `verify.sh` T-32 | Cluster owners |
@@ -238,10 +238,16 @@ Also set:
   moc-keycloak #55), then `apps/<hub>/keycloak-oauth.yaml` and its values, with
   `tokenConfig` for the token rules: 86400 s maximum age, 10m0s inactivity
   (oac-apps #188).
-- **The apps certificate:** `cluster-certificates` with a Let's Encrypt wildcard
-  for `*.apps.<hub domain>` (oac-apps #184), API certificate off. Anything that
-  pinned the hub's old ingress CA stops verifying; the hosted clusters' audit
-  forwarders then need `forwarder.remote.hubIngressCA: false`.
+- **The apps and API certificates:** `cluster-certificates` with a Let's Encrypt
+  wildcard for `*.apps.<hub domain>` (oac-apps #184) and a Let's Encrypt
+  certificate for `api.<hub domain>`, which is the chart default (leave
+  `certificates.api` unset).
+  - Anything that pinned the hub's old ingress CA stops verifying; the hosted
+    clusters' audit forwarders then need `forwarder.remote.hubIngressCA: false`.
+  - A kubeconfig that pins the cluster's own CA stops verifying once the API
+    serves the new certificate. Remove the CA from the stored kubeconfig
+    (STEPS-HUB-BUILD.md step 20). ACM updates the managed clusters' bundles
+    itself.
 - **`namespace-guardrails`:** the hub's own namespaces. Start from what
   HyperShift creates in its control-plane namespaces.
 - **Log forwarding:** to B1 when it exists (P9). Until then the `audit-logging`
