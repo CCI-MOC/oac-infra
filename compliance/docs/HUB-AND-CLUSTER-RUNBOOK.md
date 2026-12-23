@@ -799,7 +799,7 @@ rules, all known:
 
 | Rule | Status |
 |---|---|
-| `kubeadmin-removed` (also CIS) | Known gap. The kubeadmin login is a shared account, so the audit log cannot tell who used it (AC-2, IA-2). Removing it safely needs an SSO cluster-admin group first, and a break-glass path for when SSO is down: §11.4 has the order, §11.2 the credential |
+| `kubeadmin-removed` (also CIS) | Known gap. The kubeadmin login is a shared account, so the audit log cannot tell who used it (AC-2, IA-2). Removing it safely needs the SSO impersonation path proven first, and a break-glass path for when SSO is down: §11.4 has the order, §11.2 the credential |
 | `configure-network-policies-namespaces` (also CIS) | To be decided for production. Of 36 in-scope namespaces, 10 were closed and 26 were not. Eight hold no pods, so a default-deny costs nothing; two are HyperShift control-plane namespaces that HyperShift reconciles; the rest need their traffic measured, and a wrong egress rule cuts off a hub component. Measure with ACS, not by guessing, and read §12 first: its generator produces ingress only, so egress comes from the flow data by hand. The eight pod-free namespaces and the ingress half of twelve more are closed (oac-apps #306, #308). The rule stays accepted because T-25 wants both directions and egress is unwritten |
 | `cluster-wide-proxy-set` | POA&M. None planned |
 
@@ -1652,9 +1652,10 @@ adds it to `openshift-config/admin-kubeconfig-client-ca`; remove the old CA
 from that ConfigMap, which rolls out a new control-plane revision; check that
 the old kubeconfig now answers `Unauthorized`, and approve any pending node
 CSRs. It warns that a mistake loses access and the cluster is reinstalled, and
-its fallback is an OAuth user with `cluster-admin`, so the SSO group binding
-(11.4) must exist and have been used first. Not rehearsed here: we have no
-disposable self-managed cluster. The objects it edits exist on
+its fallback is an OAuth user with `cluster-admin`. Here the stand-in is an
+SSO user running `oc --as system:admin` (11.4), which has to be used first and
+tried again after the old CA is removed. Not rehearsed here: we have no
+disposable self-managed cluster; the rehearsal is on compliant-dev-infra. The objects it edits exist on
 compliant-dev-infra (checked 2026-12-15).
 
 **Decision (2026-12-16).** Hubs and other self-managed clusters follow KB
@@ -1755,26 +1756,35 @@ queryable after the fact. Required either way: an issue opened before the
 work, or immediately after, naming who acted, what changed and why, with
 the time window so the audit record can be matched to it.
 
-### 11.4 Removing kubeadmin, in the order that matters
+### 11.4 Removing kubeadmin
 
-Deleting the `kubeadmin` secret cannot be undone, so the SSO path is
-proven first. State on compliant-dev-infra as of 2026-11-27:
+Admins reach a cluster through SSO and impersonation, not a standing
+`cluster-admin` binding. `oac-simple-rbac` binds `open-accelerator-admins` to
+`impersonate-admin`, which allows impersonating `system:admin` and nothing
+else (`oc --as system:admin ...`). The admin kubeconfig in Secrets Manager
+(11.2) covers SSO being down. Deleting the `kubeadmin` secret cannot be
+undone.
+
+State on compliant-dev-infra, 2026-12-23:
 
 | Step | State |
 |---|---|
 | `mocsso` OpenID identity provider | configured |
-| An OpenShift group filled from the claim | `open-accelerator-admins`, 3 members |
-| That group bound to `cluster-admin` | **missing**; only `system:masters` and `system:admin` hold it |
+| A group filled from the claim | `open-accelerator-admins` |
+| That group bound to `impersonate-admin` | yes (`hub-oac-simple-rbac`) |
+| A member may impersonate `system:admin` | yes; a user outside the group may not |
 | `kubeadmin` secret in `kube-system` | still present |
 
-So what is left is one binding, which is what the `cluster-admins` chart
-does (fork branch `cluster-admins-chart`, no PR yet). Name a group that
-exists for this cluster alone rather than reusing
-`open-accelerator-admins`, which spans clusters; the input belongs in
-`moc-keycloak moc_groups.tf`. Then, in order: confirm the group fills at
-login, bind it, have a real person administer the cluster through SSO,
-confirm the admin kubeconfig is in Secrets Manager and restorable, and
-only then delete the secret (MOC-issues #755).
+se-prod-hub has the same binding and gives the same answers. The last two
+rows come from a SubjectAccessReview, not a login.
+
+In order:
+
+1. Sign in through SSO and run `oc --as system:admin get nodes`.
+2. Confirm the admin kubeconfig is in Secrets Manager and restorable (11.2).
+3. Delete the secret (MOC-issues #755).
+
+Do not bind a group to `cluster-admin`.
 
 ---
 
