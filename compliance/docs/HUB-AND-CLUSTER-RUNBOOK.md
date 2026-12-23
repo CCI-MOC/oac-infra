@@ -1,56 +1,37 @@
 # Compliant hub and cluster runbook: build, operate, rebuild
 
-*The procedure. Built from the run of 2026-11-18 to 24 (compliant-dev-infra,
-compliant-dev-workload0 and andalusia), and extended since with the
-rebuild of andalusia on 2026-12-15, the failures met, break-glass and day
-two. Open items are marked **TODO**.*
+This is the single procedure for standing up a compliant (FIPS, NIST 800-171,
+HIPAA) OAC hub and the clusters it carries, including the long-lived pieces a
+rebuild keeps: DNS zones, the FlashBlade realm, AWS roles, the Keycloak client
+and the oac-apps values. It also covers rebuilding a hosted cluster under its
+own name (6.7), the known failures (9), break-glass access (11) and replacing a
+worker (13). Open items are marked **TODO**.
 
-This is the single procedure for standing up a compliant (FIPS, NIST
-800-171, HIPAA) OAC hub and the clusters it carries, including the
-long-lived pieces a rebuild keeps: DNS zones, the FlashBlade realm, AWS
-roles, the Keycloak client and the oac-apps values. It also covers what
-happens after the build: rebuilding a hosted cluster under its own name
-(6.7), the known failures (9), break-glass access (11) and replacing a
-worker (13).
+Compliance itself is not a procedure here. Every compliance component is on
+CCI-MOC/oac-apps main, switched on by one marker file per hub (4.10). The steps
+below are about everything else.
 
-Compliance itself is no longer a procedure. Since 2026-11-24 every
-compliance component is on CCI-MOC/oac-apps main, switched on by one
-marker file per hub (4.10). The steps below are about everything else.
-
-Related:
-
-- [BUILD.md](BUILD.md): why each step is there, and the general rules.
+Related: [BUILD.md](BUILD.md) gives the general rules and why each step is
+there.
 
 ## What the cluster roles are called
 
-Red Hat's nomenclature, which the team agreed to adopt on
-[MOC-issues #801](https://github.com/CCI-MOC/MOC-issues/issues/801)
-(2026-11-30), against what these files and the oac-apps charts actually
-say. The collision worth knowing is that **on the clusters that exist
-today, `-infra` means the hub, not an infrastructure cluster.**
+Red Hat's terms, as the team adopted them on
+[MOC-issues #801](https://github.com/CCI-MOC/MOC-issues/issues/801), against
+what these files and the oac-apps charts say.
 
 | Role | Red Hat's term | Here | Example |
 |---|---|---|---|
 | Runs ACM and HyperShift; carries the others | hub cluster | the **hub**. Existing ones are named `*-infra`; new ones are `*-hub` | `compliant-dev-infra`, and `*-hub` from here on |
-| Its nodes run another cluster's worker VMs | infrastructure cluster | the **hypervisor**, and so do the chart keys `hypervisorClusters` and `hypervisor-cluster.yaml` | `compliant-dev-workload0` |
+| Its nodes run another cluster's worker VMs | infrastructure cluster | the **hypervisor** (chart keys `hypervisorClusters`, `hypervisor-cluster.yaml`) | `compliant-dev-workload0` |
 | A hosted cluster of the hub, bare metal or VM workers | workload cluster | **workload cluster** or **hosted cluster** | `compliant-dev-workload0`, `andalusia` |
 
-Two things that follow:
-
-- **`-infra` is the hub, on the clusters that have it.** The name
-  means the hub, not an infrastructure
-  cluster in Red Hat's sense. New hubs are named `*-hub` instead
-  (#801, 2026-11-30), so this collision is a fact about the
-  existing names rather than a rule to keep following. `compliant-dev-infra`
-  is a hub despite its name; nothing built from now on will be.
-- **The roles are not exclusive.** `compliant-dev-workload0` is a workload
-  cluster of the hub *and* the infrastructure cluster for `andalusia`.
-
-These files keep saying **hypervisor** rather than "infrastructure
-cluster", because the oac-apps values a reader has to type are
-`hypervisorClusters` and `hypervisor-cluster.yaml`. Prose that disagreed
-with the keys would be worse than prose that disagrees with the team's
-term, so this table is the map between them.
+- On the existing clusters, `-infra` means the hub, not an infrastructure
+  cluster. `compliant-dev-infra` is a hub despite its name; new hubs are `*-hub`.
+- The roles are not exclusive. `compliant-dev-workload0` is a workload cluster
+  of the hub and the infrastructure cluster for `andalusia`.
+- These files say "hypervisor" because that is what the keys the reader types
+  say.
 
 Names below: `<hub>`, `<cluster>`, and `<zone>` for the hub's internal DNS
 zone. Times are UTC.
@@ -98,9 +79,8 @@ KUBECONFIG=$HUB oc get nodes                                   # all Ready
 KUBECONFIG=$HUB oc -n openshift-etcd get pods -l app=etcd      # 3 Running, 5/5
 ```
 
-If a node is NotReady, wait. On compliant-dev-infra's FC830 predecessors,
-spells lasted from a minute to three hours; etcd kept quorum in all of
-them.
+If a node is NotReady, wait. On the first test hub, spells lasted from a minute
+to three hours, and etcd kept quorum in all of them.
 
 ---
 
@@ -108,15 +88,13 @@ them.
 
 These block the build (BUILD.md, "Before either"):
 
-- **The cluster's name**, and name it `*-hub`, not `*-infra` (MOC-issues #801,
-  2026-11-30). Decide it here because it is not a label,
-  it is an identifier baked into things built by other people: the
-  Secrets Manager paths under `cluster/<hub>/` (`kubeadmin`, `sshkey`,
-  `portworx`, `nfs-tls-ca`, `keycloak-oidc`, `etcd-backup-volume`, `aws-oidc`,
-  `hostedcluster/`, `pure-cosi` and more), `values/<hub>`,
-  `hosted-clusters/<hub>`, `group_vars/<hub>`, `/srv/boot/<hub>` on the
-  bastion, a FlashBlade realm named after the cluster, and the DNS zones.
-  Renaming later means touching all of it, across three teams.
+- **The cluster's name**, ending `*-hub`, not `*-infra` (MOC-issues #801). It is
+  an identifier baked into things other people build: the Secrets Manager paths
+  under `cluster/<hub>/` (`kubeadmin`, `sshkey`, `portworx`, `nfs-tls-ca`,
+  `keycloak-oidc`, `etcd-backup-volume`, `aws-oidc`, `hostedcluster/`,
+  `pure-cosi` and more), `values/<hub>`, `hosted-clusters/<hub>`,
+  `group_vars/<hub>`, `/srv/boot/<hub>` on the bastion, a FlashBlade realm and
+  the DNS zones. Renaming later means touching all of it, across three teams.
 - Which workloads hold CUI or ePHI, and so whether this hub is needed (P4).
 - The system-use notice text (P5).
 - The registry allowlist (P6).
@@ -147,12 +125,11 @@ owner, and most take days. Ask a named reviewer on each.
 | 2.9 | Nodes on the management network, VPN only, inventory entries | `oac-infra` | infra admins | [#32](https://github.com/CCI-MOC/oac-infra/pull/32) | Nodes PXE or ISO boot |
 | 2.10 | A Keycloak client for the hub, redirect `https://oauth-openshift.apps.<hub domain>/oauth2callback/mocsso` | `moc-keycloak` `main.tf` | Keycloak maintainers | [#68](https://github.com/CCI-MOC/moc-keycloak/pull/68) | Secret in `cluster/<hub>/keycloak-oidc` |
 
-The realm playbook gives a realm the FlashBlade's own self-signed
-certificate, which is `CA:FALSE`. Storage over TLS needs a CA-marked one
-(2.6): generate it with BUILD.md I8's `openssl` command, with the key
-made where it is imported, and import it through the FlashBlade API with
-an admin token. Without it every S3 request returns 503 and NFS mounts
-refuse the handshake.
+The realm playbook gives a realm the FlashBlade's own self-signed certificate
+(`CA:FALSE`). Storage over TLS needs a CA-marked one (2.6), or every S3 request
+returns 503 and NFS mounts refuse the handshake. Generate it with BUILD.md
+I8's `openssl` command, on the machine that imports it, and import it through
+the FlashBlade API with an admin token.
 
 ---
 
@@ -169,8 +146,8 @@ provider is created, so the order is fixed:
 3. Then merge and apply. Merging first fails with "Please check
    .well-known/openid-configuration", and the apply has to be re-run.
 
-The issuer URL contains the cluster's name, so a renamed or rebuilt hub
-needs new entries; it cannot reuse the old ones.
+The issuer URL contains the cluster's name, so a renamed or rebuilt hub needs
+new entries.
 
 ---
 
@@ -181,47 +158,40 @@ Upstream: oac-apps `docs/hub-cluster-deployment.md`. Why each step:
 
 ### 4.1 Layout and hardware
 
-**Three dedicated control-plane nodes and three workers, installed
-together,** as oac-prod-infra has. Not compact: a compliant hub is on its
-way to production, and compact under FIPS is the one combination that
-failed. The first test hub's three compact FC830s (176 threads each) crashed
-etcd under FIPS TLS load, while oac-dev-infra runs compact on the same
+**Three dedicated control-plane nodes and three workers, installed together,**
+as oac-prod-infra has. Not compact: compact under FIPS is the one combination
+that failed. The first test hub's three compact FC830s (176 threads each)
+crashed etcd under FIPS TLS load; oac-dev-infra runs compact on the same
 hardware without FIPS.
 
-- **Control-plane nodes: prefer recent, one- or two-socket hardware.** This
-  used to say "about 40 cores" and to cap anything larger. It no longer does,
-  and core count is **not** grounds to reject a node: see MOC-issues #870 and
-  BUILD.md step 5. The failure behind that advice was real but its cause was
-  not established -- those masters were 4-socket Broadwell FC830s, so sockets,
-  cross-socket lock traffic and CPU generation all moved with the core count,
-  and USBGuard was enabled in the same reboot as the cap. `nr_cpus=40` is kept
-  as something to try **if** a control plane starts going NotReady with etcd
-  thread pile-ups (4.4), not as a precaution. compliant-dev-infra's 48-CPU
+- **Control-plane nodes: prefer recent, one- or two-socket hardware.** Core
+  count is not grounds to reject a node (MOC-issues #870, BUILD.md Part 1 step
+  1). The first test hub's failure had no established cause: those masters were
+  4-socket Broadwell FC830s, so sockets, cross-socket lock traffic and CPU
+  generation all moved with the core count, and USBGuard was enabled in the
+  same reboot as the cap. Try `nr_cpus=40` if a control plane goes NotReady with
+  etcd thread pile-ups (4.4), not as a precaution. compliant-dev-infra's 48-CPU
   R440s run uncapped and steady.
-- **Nodes new, or wiped since their last use** (800-171 3.8.3), every
-  disk, **with the record kept**. The procedure and what to save are in
-  6.2; it applies to a hub's own nodes just as much as to a workload
-  cluster's.
+- **Nodes new, or wiped since their last use** (800-171 3.8.3), every disk, with
+  the record kept. The procedure is in 6.2; it applies to a hub's own nodes too.
 - **A second disk on each master** for etcd, and **on each worker** for
   LVM Storage (the hosted clusters' etcd, 4.13).
-- **Secure Boot off.** Dell R440s with it on would not boot the agent
-  ISO, and one refused a PCIe SSD's option ROM at POST
-  (`UEFI0072`). Nothing in the scans or in ACS requires Secure Boot.
-- **Check the boot mode.** An FC430 sled in UEFI mode with no hard disk
-  in its boot order dropped its discovery ISO to GRUB; in legacy BIOS
-  mode it installed. If a sled will not power on from its BMC, reset the
-  iDRAC first (`racadm racreset`).
-- **Name disks by serial or WWN, never `sdX`:** the names change between
-  boots. On compliant-dev-infra's workers the install disk was `sda` in
-  discovery and `sdb` once installed.
+- **Secure Boot off.** Dell R440s with it on would not boot the agent ISO, and
+  one refused a PCIe SSD's option ROM at POST (`UEFI0072`). Nothing in the scans
+  or ACS requires Secure Boot.
+- **Check the boot mode.** An FC430 sled in UEFI mode with no hard disk in its
+  boot order dropped to GRUB; in legacy BIOS mode it installed. If a sled will
+  not power on from its BMC, reset the iDRAC first (`racadm racreset`).
+- **Name disks by serial or WWN, never `sdX`.** The names change between boots:
+  on compliant-dev-infra's workers the install disk was `sda` in discovery and
+  `sdb` once installed.
 - **BMC passwords differ between hardware types.** The boot playbook has
   `any_errors_fatal`, so boot each group in its own run.
 
-**Networks.** Every node gets DHCP on both ports: the cluster network on
-port 1, the storage VLAN untagged on port 2. **The storage VLAN must not
-hand out a gateway.** When it did, its default route sometimes won in
-early boot, the node could not reach Tang, and it stayed at the disk
-unlock prompt.
+**Networks.** Every node gets DHCP on both ports: the cluster network on port 1,
+the storage VLAN untagged on port 2. The storage VLAN must not hand out a
+gateway. Otherwise its default route can win in early boot, and the node cannot
+reach Tang and stays at the disk unlock prompt.
 
 **Node details.** Boot each node from the bastion's discovery ISO
 (`http://<boot-server>/boot/discovery.iso`, or `discovery-r440.iso` for
@@ -241,25 +211,24 @@ twice.
 **oac-infra `hub-images/group_vars/<hub>/vars.yml`, in one PR,** with an
 entry for `<hub>` in `hub-images/inventory.yml`:
 
-- `master1` to `master3`: hostnames, IPs, MACs, `install_drive_serial`
-  and `etcd_drive_wwn` from 4.1. **Quote the WWNs:** YAML reads an
-  unquoted `0x...` as a number, and Jinja writes it back in decimal.
+- `master1` to `master3`: hostnames, IPs, MACs, `install_drive_serial` and
+  `etcd_drive_wwn` from 4.1. Quote the WWNs: YAML reads an unquoted `0x...` as a
+  number, and Jinja writes it back in decimal.
 - A `workers:` list: hostname, ip, mac, `install_drive_serial`, and
   `lvms_drive_wwn` for the LVM Storage disk. See
   `group_vars/examples/vars.yaml.example`.
-- `diskencryption_mode: tang`, with `tang_servers` (url, thumbprint).
-  Take the thumbprint from the server itself (`tang-show-keys`), not from
-  its `/adv`. Every node's root disk, the masters' etcd disks and the
-  workers' LVM Storage disks are then LUKS2, unlocked only through Tang.
-  **Not `tpmv2`:** on hardware with no working TPM it installs
-  unencrypted without saying so.
-  **Several urls are not several servers.** `clevis luks list` prints one
-  `sss` line however many Tang urls it holds, so two entries look like
-  redundancy whether or not they are. compliant-dev-infra has two,
-  a hostname and an IP address, and the name resolves to that
-  address: one server, threshold 1. T-19 resolves each url and warns when
-  they collapse to one address. Give prod distinct hosts, or know that you
-  have a single point of failure for every disk unlock (MOC-issues #810).
+- `diskencryption_mode: tang`, with `tang_servers` (url, thumbprint). Take the
+  thumbprint from the server itself (`tang-show-keys`), not from its `/adv`.
+  Every node's root disk, the masters' etcd disks and the workers' LVM Storage
+  disks are then LUKS2, unlocked only through Tang.
+  - Not `tpmv2`: on hardware with no working TPM it installs unencrypted without
+    saying so.
+  - Several urls are not several servers. `clevis luks list` prints one `sss`
+    line however many urls it holds. compliant-dev-infra has two, a hostname and
+    an IP address that the name resolves to: one server, threshold 1. T-19
+    resolves each url and warns when they collapse to one address. Give prod
+    distinct hosts, or accept a single point of failure for every disk unlock
+    (MOC-issues #810).
 - `cluster_domain_name: <hub>`, `base_domain`, the networks,
   `rendezvous_ip` (one of the control-plane IPs), `api_ip`, `ingress_ip`,
   `fips_enabled: true`.
@@ -268,11 +237,10 @@ entry for `<hub>` in `hub-images/inventory.yml`:
 **Before building:** `cluster/<hub>/sshkey` and `hub-images/pull-secret`
 in Secrets Manager, and the api, api-int and `*.apps` records (2.3).
 
-**Build the boot media on the FIPS build host.**
+**Build the boot media on the FIPS build host** (oac-infra
+[#33](https://github.com/CCI-MOC/oac-infra/pull/33), MOC-issues #792).
 `openshift-install-fips` will not make media for a FIPS cluster on a host
-without FIPS mode, so this runs on the FIPS build host (oac-infra
-[#33](https://github.com/CCI-MOC/oac-infra/pull/33), MOC-issues #792),
-which is FIPS-enabled and registered:
+without FIPS mode:
 
 ```
 ssh -A <your account>@<build-host>
@@ -281,50 +249,39 @@ aws sso login --use-device-code --profile <profile>   # the host stores no AWS k
 AWS_PROFILE=<profile> ./build.sh <hub>
 ```
 
-Your own account, not `builder`: `build.sh` fetches the pull secret and
-the hub's SSH key under your AWS SSO session, and `builder` is a shared
-identity. Ask for an account in oac-infra `hub-images/builder/operators`
-if you have none; the key there has to be ECDSA or RSA, because the FIPS
-crypto policy rejects Ed25519.
+- Use your own account, not the shared `builder`: `build.sh` fetches the pull
+  secret and the hub's SSH key under your AWS SSO session. To get an account, add
+  yourself in oac-infra `hub-images/builder/operators`; the key must be ECDSA or
+  RSA, because the FIPS crypto policy rejects Ed25519.
+- Use `-A`. The last step rsyncs the ISO to the bastion as you, and operator
+  accounts on the build host hold no private key. Without a forwarded agent the
+  run finishes the playbook, stores the kubeconfig, and only then fails on the
+  upload, which reads as a build failure. You also need to be in `wheel` on the
+  bastion, since `/srv/boot` is group-writable by it. Only the `NO_UPLOAD=1` dry
+  run works without the agent.
 
-**`-A` matters for the upload.** The last step rsyncs the ISO to the
-bastion, authenticating outward as you, and operator accounts on the build
-host hold an `authorized_keys` and no private key. Without a forwarded
-agent the run finishes the playbook, stores the kubeconfig, and only then
-fails on the upload -- which reads as a build failure rather than an SSH
-one. You also need to be in `wheel` on the bastion, since `/srv/boot` is
-group-writable by it.
-
-Strictly it is only that step that needs the agent, so the `NO_UPLOAD=1`
-dry run below works without it. For a real build there is no point: an ISO
-that never reaches `/srv/boot` is an ISO nothing can boot from. Treat `-A`
-as part of the command.
-
-It fetches the SSH key and pull secret from Secrets Manager, builds the
-ISO, stores the new cluster's kubeadmin kubeconfig in Secrets Manager,
-and copies the ISO to the bastion's
-`/srv/boot/<hub>-agent.x86_64.iso`. **Expect:** `ISO generated
+It fetches the SSH key and pull secret from Secrets Manager, builds the ISO,
+stores the new cluster's kubeadmin kubeconfig in Secrets Manager, and copies the
+ISO to the bastion's `/srv/boot/<hub>-agent.x86_64.iso`. Expect `ISO generated
 successfully`, then the rsync line.
 
 For a dry run that changes nothing, add `NO_STORE=1` (keeps a live hub's
-kubeadmin secret) and `NO_UPLOAD=1` (keeps the bastion's ISO). An ISO
-built with `NO_STORE=1` has credentials nobody kept: do not install from
-it, build a fresh one.
+kubeadmin secret) and `NO_UPLOAD=1` (keeps the bastion's ISO). An ISO built with
+`NO_STORE=1` has credentials nobody kept; never install from it.
 
 ### 4.3 Boot, and the first checks
 
 Point the hub's groups in `00hosts.yaml` at
-`http://<boot-server>/boot/<hub>-agent.x86_64.iso` and boot all six,
-each BMC password group in its own run. Then wait. `wait-for` does not
-need FIPS, so the plain `openshift-install` of the same version works
-from a laptop on the VPN:
+`http://<boot-server>/boot/<hub>-agent.x86_64.iso` and boot all six, each BMC
+password group in its own run. Then wait. `wait-for` does not need FIPS, so the
+plain `openshift-install` of the same version works from a laptop on the VPN:
 
 ```
 openshift-install agent wait-for install-complete --dir output/<hub>/work
 ```
 
-**Expect:** `Install complete!` in about an hour. If a node stalls, see
-§9: the disk unlock rows.
+Expect `Install complete!` in about an hour. If a node stalls, see the disk
+unlock rows in §9.
 
 Fetch the kubeconfig the build stored, and keep it out of every repo:
 
@@ -334,12 +291,12 @@ Fetch the kubeconfig the build stored, and keep it out of every repo:
 ```
 
 **Check FIPS on every node.** `bootstrap/verify-compliance-hub.sh` (oac-apps
-#444) does the FIPS and the Tang and LUKS checks below, read-only apart from a
+#444) does the FIPS, Tang and LUKS checks below. It is read-only apart from a
 debug pod per node, and exits 1 on a failure. `bootstrap/setup-compliance-hub.sh`
-(#412) runs this check, the Tang check below and 4.4's USBGuard in one go
-(no longer the etcd patch: that is chart values now, see below); it has not been used for a build recorded here, and
-its shape is changing (oac-apps #426, RUNBOOK-AUTOMATION.md). The steps are
-kept by hand below. If any check fails, reinstall:
+(#412) runs this check, the Tang check and 4.4's USBGuard in one go; it has not
+been used for a recorded build, and its shape is changing (oac-apps #426,
+RUNBOOK-AUTOMATION.md). The steps are kept by hand below. If any check fails,
+reinstall:
 
 ```
 export KUBECONFIG=$HUB
@@ -350,9 +307,8 @@ for n in $(oc get nodes -o name); do
 done
 ```
 
-**And Tang on every data disk:** `root` on all six, `etcd` on the
-masters, `lvms` on the workers, each with one keyslot, a clevis token and
-no passphrase:
+**Check Tang on every data disk:** `root` on all six, `etcd` on the masters,
+`lvms` on the workers, each with one keyslot, a clevis token and no passphrase:
 
 ```
 for n in $(oc get nodes -o name); do
@@ -364,11 +320,10 @@ for n in $(oc get nodes -o name); do
 done
 ```
 
-**Turn on etcd encryption now, while etcd is empty.** Re-encrypting a
-busy hub stalled the first test hub's masters and became a POA&M item there;
-on a new hub it costs nothing. oac-apps owns the setting now (#426), and
-`setup-compliance-hub.sh` no longer patches it. Set it in the hub's
-platform-hardening values, before the hub carries anything:
+**Turn on etcd encryption now, while etcd is empty.** Re-encrypting a busy hub
+stalled the first test hub's masters; on a new hub it costs nothing. Set it in
+the hub's cluster-certificates values (it owns the APIServer object; oac-apps
+#426, #488), before the hub carries anything:
 
 ```
 apiServerEncryption:
@@ -383,35 +338,32 @@ oc get openshiftapiserver -o=jsonpath='{range .items[0].status.conditions[?(@.ty
 # EncryptionCompleted, within about 20 minutes
 ```
 
-Do not change the type or turn it off on a hub in use: off decrypts etcd,
-and a new type re-encrypts every resource. compliant-dev-infra and
-se-prod-hub run aesgcm; se-core runs aescbc, pinned in its values, and
-moving it is deferred.
+On a hub in use, do not change the type or turn it off: off decrypts etcd, and a
+new type re-encrypts every resource. compliant-dev-infra and se-prod-hub run
+aesgcm. se-core runs aescbc, pinned in its values; moving it is deferred.
 
 ### 4.4 USBGuard
 
-**A hub built with `usbguard_enable: true` already has it, and there is
-nothing to apply here.** Set the flag in the hub's
-`hub-images/group_vars/<hub>/vars.yml` (STEPS-HUB-BUILD.md has it): `build.sh`
-then puts `99-master-usbguard-enable.yaml` and `99-worker-usbguard-enable.yaml`
-in the install manifests (oac-infra #66), so USBGuard costs no reboot. Check
-after the install:
+**A hub built with `usbguard_enable: true` already has it; there is nothing to
+apply here.** Set the flag in the hub's `hub-images/group_vars/<hub>/vars.yml`
+(STEPS-HUB-BUILD.md has it). `build.sh` then puts `99-master-usbguard-enable.yaml`
+and `99-worker-usbguard-enable.yaml` in the install manifests (oac-infra #66), so
+USBGuard costs no reboot. Check after the install:
 
 ```
 oc get mc | grep -i usbguard      # 99-master-usbguard-enable, 99-worker-usbguard-enable
 ```
 
 The unit waits for an extension that node hardening installs later, so
-`systemctl is-enabled usbguard` reports no such unit until then; that is
-expected, and the workers' scan fails `service-usbguard-enabled` only if the
-worker MachineConfig is missing.
+`systemctl is-enabled usbguard` reports no such unit until then. That is
+expected; the workers' scan fails `service-usbguard-enabled` only if the worker
+MachineConfig is missing.
 
 **A hub built without the flag** (it is off by default) needs the same two
-MachineConfigs applied afterwards. They are in oac-apps
-`bootstrap/machineconfigs/`, byte-identical to the ones in the install
-manifests, and `setup-compliance-hub.sh` applies them. Use one copy. Applied
-after the install they cost a reboot of every node, so do it while the hub is
-empty: each master reboots once, and drains are cheap with nothing running.
+MachineConfigs applied afterwards. They are in oac-apps `bootstrap/machineconfigs/`,
+byte-identical to the install-manifest ones, and `setup-compliance-hub.sh`
+applies them. Use one copy. They cost a reboot of every node, so do it while the
+hub is empty and drains are cheap.
 
 To apply them by hand (masters first):
 
@@ -426,34 +378,29 @@ oc wait mcp/master --for=condition=Updated --timeout=90m
 ```
 
 The rendered config name changes a minute or two after `apply`. If it has not
-changed yet, wait and look again before unpausing.
+changed yet, wait before unpausing.
 
 The masters' MachineConfig does not cover the workers, whose scan then fails
-`service-usbguard-enabled`; the worker copy is
+`service-usbguard-enabled`. The worker copy is
 `<oac-apps>/bootstrap/machineconfigs/usbguard-enable-worker-machineconfig.yaml`
 (one reboot each, about 20 minutes).
 
 **Do not add `nr-cpus-machineconfig.yaml` (oac-apps `bootstrap/machineconfigs/`)
-here.** This step used to apply it alongside USBGuard whenever the
-masters had more than about 40 threads. Two reasons it does not any more. It is not justified: the cause of the failure it
-was meant to prevent was never established (MOC-issues #870), the hardware it
-came from is being retired (#851), and compliant-dev-infra's 48-CPU masters
-run uncapped and steady. And applying both in one reboot is what made the
-original evidence unreadable -- the improvement attributed to the CPU cap was
-measured on a round that enabled USBGuard at the same time, so neither can be
-credited.
+here.** The failure it was meant to prevent has no established cause
+(MOC-issues #870), the hardware it came from is being retired (#851), and
+compliant-dev-infra's 48-CPU masters run uncapped and steady. Applying it in
+the same reboot as USBGuard also made the original evidence unreadable.
 
-If a control plane does start going NotReady with etcd thread pile-ups, the
-MachineConfig is kept and 9.1 says to try it. Apply it on its own then, in a
-reboot of its own, so the result means something.
+If a control plane does go NotReady with etcd thread pile-ups, 9.1 says to try
+the MachineConfig. Apply it alone, in a reboot of its own, so the result means
+something.
 
 ### 4.5 The service account issuer and OIDC keys
 
-Before anything on the hub needs AWS. The install templates cannot set
-`serviceAccountIssuer`, so the script sets it; that restarts the API
-servers and most pods, which is harmless on an empty hub. `-f` replaces
-any keys a previous cluster of the same name left in S3; without it AWS
-rejects every token.
+Do this before anything on the hub needs AWS. The install templates cannot set
+`serviceAccountIssuer`, so the script sets it. That restarts the API servers and
+most pods, which is harmless on an empty hub. `-f` replaces any keys a previous
+cluster of the same name left in S3; without it AWS rejects every token.
 
 ```
 aws sso login --profile $CO
@@ -461,9 +408,9 @@ cd $OAT/oac-apps
 KUBECONFIG=$HUB AWS_PROFILE=$CO CLUSTER_NAME=<hub> bootstrap/setup-oidc.sh -f
 ```
 
-Answer yes when it asks to set the issuer. If an upload fails with "Token
-has expired and refresh failed" right after `aws sso login`, the login
-reused an expired portal session: `aws sso logout`, then log in again.
+Answer yes when it asks to set the issuer. If an upload fails with "Token has
+expired and refresh failed" right after `aws sso login`, the login reused an
+expired portal session: run `aws sso logout`, then log in again.
 
 ```
 KUBECONFIG=$HUB oc get authentication cluster -o jsonpath='{.spec.serviceAccountIssuer}{"\n"}'
@@ -485,14 +432,14 @@ One PR, in `values/<hub>/local-cluster/`:
 | `cert-manager.yaml`, `external-dns-operator.yaml` | The `cert-manager-<hub>` role, the zone |
 | `openshift-gitops.yaml` | Argo controller at 8Gi, or it OOMs once clusters arrive |
 | `acm.yaml`, `acm-placements.yaml`, `hcp-config.yaml`, `metallb.yaml` | ACM, the agent install service, the hosted-clusters router |
-| `cluster-certificates.yaml` | A Let's Encrypt wildcard for the apps routes; the API certificate stays off, because agents and kubeconfigs trust the cluster's own CA |
+| `cluster-certificates.yaml` | A Let's Encrypt wildcard for the apps routes, and a Let's Encrypt certificate for the API (the chart default; leave `certificates.api` unset), the audit profile and `apiServerEncryption` (4.3). See 4.7a for the kubeconfig |
 | `keycloak-oauth.yaml`, and `apps/<hub>/keycloak-oauth.yaml` | Hub SSO through the 2.10 client, with `tokenConfig` (86400 s, 10m0s) |
 | `lvmcluster.yaml` | The LVMCluster device selector at `/dev/mapper/lvms` (4.13) |
-| `platform-hardening.yaml` | `apiServerEncryption` (`enabled: true`, `type: aesgcm`; set before the hub carries anything, 4.3), the audit profile, allowed registries |
+| `platform-hardening.yaml` | Allowed registries, the system use notice |
 
-**Storage is TLS only from the first volume:** `portworx.yaml` and
-`nfs-tls.yaml` go in together, or `nfs-tls` first (BUILD.md, "Storage is
-TLS-only from its first volume").
+Storage is TLS only from the first volume: `portworx.yaml` and `nfs-tls.yaml`
+go in together, or `nfs-tls` first (BUILD.md, "Storage is TLS-only from its
+first volume").
 
 The compliance values are a separate list, in 4.10.
 
@@ -508,13 +455,42 @@ helm template bootstrap ./bootstrap --set hubName=<hub> | KUBECONFIG=$HUB oc app
 KUBECONFIG=$HUB oc -n openshift-gitops get applications.argoproj.io      # all Synced, Healthy, after about 30 minutes
 ```
 
-Use `applications.argoproj.io`: ACM adds another `Application` type, and
-plain `oc get applications` lists that one, empty.
+Use `applications.argoproj.io`: ACM adds another `Application` type, and plain
+`oc get applications` lists that one, empty.
 
-**If an app stays Degraded,** read its message
+If an app stays Degraded, read its message
 (`oc -n openshift-gitops get applications.argoproj.io <app> -o jsonpath='{.status.conditions}'`).
-`hub-portworx` fails until 4.8 passes; re-sync it by hand then, because
-Argo does not retry a failed commit.
+`hub-portworx` fails until 4.8 passes; re-sync it by hand then, because Argo does
+not retry a failed commit.
+
+### 4.7a The API certificate, and the stored kubeconfig
+
+`cluster-certificates` issues `default-api-certificate` in `openshift-config` and
+sets it as the API server's named certificate. That rolls kube-apiserver across
+the three masters, about 10 minutes each.
+
+```
+oc -n openshift-config get certificate default-api-certificate    # Ready
+oc get co kube-apiserver                                         # Available, not Progressing, when the roll ends
+```
+
+- **Managed clusters:** ACM replaces the CA bundle in each klusterlet's
+  `bootstrap-hub-kubeconfig` and `hub-kubeconfig-secret` with the new
+  certificate's chain, so nothing needs doing. Masters still on the old revision
+  serve the old certificate until the roll ends, and the klusterlets reconnect
+  through the load balancer meanwhile.
+- **Kubeconfigs:** one that pins the cluster's own CA (`build.sh`'s stored
+  kubeconfig, `~/kubeadmin-<hub>`) fails with "certificate signed by unknown
+  authority" once a master serves the new certificate. Remove its
+  `certificate-authority-data`, and store the result over
+  `cluster/<hub>/kubeadmin` once it works.
+- **Check:** twelve handshakes to `api.<hub domain>:6443` all show a Let's Encrypt
+  issuer. During the roll some still show the old one.
+
+The roll ends after one sync. If kube-apiserver keeps cutting revisions, a second
+Application is applying the APIServer object: only `cluster-certificates` may.
+
+To go back, set `certificates.api.enabled: false` in the hub's values.
 
 ### 4.8 Storage, TLS only, before any volume
 
@@ -527,13 +503,11 @@ KUBECONFIG=$HUB oc -n nfs-tls get pods     # tlshd Running on every node
 
 If `pure-fb-nfsv4` is missing, re-sync `hub-portworx`.
 
-Volumes that have waited since the install (Prometheus,
-assisted-service, Perses) bind the moment the class exists, so **tlshd
-has to be running first**. With several volumes arriving at once, tlshd
-forks a process per handshake; its limit is 1Gi since oac-apps
-[#258](https://github.com/CCI-MOC/oac-apps/pull/258), after it was
-OOMKilled three times at 256Mi and every pending mount failed with
-`mount.nfs: No such process`.
+Volumes that have waited since the install (Prometheus, assisted-service,
+Perses) bind the moment the class exists, so tlshd has to be running first. It
+forks a process per handshake, so its limit is 1Gi
+([#258](https://github.com/CCI-MOC/oac-apps/pull/258)); at 256Mi it was
+OOMKilled and every pending mount failed with `mount.nfs: No such process`.
 
 ### 4.9 Object storage
 
@@ -546,15 +520,15 @@ dig +short s3.<hub domain>                         # the proxy's cluster IP, 172
 oc -n portworx logs deploy/pure-cosi-driver --all-containers | grep -i -m5 realm   # no "Realm does not exist"
 ```
 
-Wrong realm or endpoint values fail quietly: the only sign is pods
-waiting for their bucket (BUILD.md I8). The `s3.<hub domain>` record
-points at the proxy's ClusterIP, through a moc-aws PR.
+Wrong realm or endpoint values fail quietly; the only sign is pods waiting for
+their bucket (BUILD.md I8). The `s3.<hub domain>` record points at the proxy's
+ClusterIP, through a moc-aws PR.
 
 ### 4.10 Compliance: one marker and the hub's values
 
-Every compliance component is on oac-apps main. One file switches them
-all on for a hub, and the same marker covers its hosted clusters, because
-a compliant hub carries only compliant clusters.
+One file switches every compliance component on for a hub, and the same marker
+covers its hosted clusters, because a compliant hub carries only compliant
+clusters.
 
 In one oac-apps PR:
 
@@ -578,9 +552,8 @@ Three ApplicationSets then do the work, all gated on the marker:
 | `compliance-clusters` | compliance-operator, file-integrity, platform-hardening, rhacs, audit-logging and namespace-guardrails-app to every managed cluster; nfs-tls to Portworx clusters | `<cluster>-<component>` |
 | `compliance-gpu-clusters` | NFD and the GPU Operator to any cluster that has `values/<hub>/<cluster>/nvidia-gpu-operator.yaml` | `<cluster>-<component>` |
 
-**Node hardening reboots every node.** It is about 380 MachineConfigs.
-Agree a time, run the health check, pause the pools, let the PR merge,
-then unpause:
+**Node hardening reboots every node** (about 380 MachineConfigs). Agree a time,
+run the health check, pause the pools, let the PR merge, then unpause:
 
 ```
 oc patch mcp master --type merge -p '{"spec":{"paused":true}}'
@@ -592,16 +565,15 @@ oc patch mcp worker --type merge -p '{"spec":{"paused":false}}'
 oc wait mcp/master --for=condition=Updated --timeout=180m
 ```
 
-One node at a time, about 10 minutes each. To stop between nodes, pause
-the pool again. A kubelet that stops reporting for more than 10 minutes
-while its node answers can be restarted:
+Nodes roll one at a time, about 10 minutes each. To stop between nodes, pause
+the pool again. A kubelet that stops reporting for more than 10 minutes while
+its node answers can be restarted:
 `oc debug node/<node> -- chroot /host systemctl restart kubelet`.
 
-**After any MachineConfig roll, AIDE flags the machine-config daemon's
-own files** (`/etc/machine-config-daemon/previous-logs/`) on the nodes
-that rebooted. Re-initialise each, **one at a time**: the annotation
-takes one node, and setting it again before the operator has acted
-replaces the earlier one.
+**After any MachineConfig roll, AIDE flags the machine-config daemon's own
+files** (`/etc/machine-config-daemon/previous-logs/`) on the nodes that
+rebooted. Re-initialise each, one at a time: the annotation takes one node, and
+setting it again before the operator has acted replaces the earlier one.
 
 ```
 oc annotate fileintegrity all-nodes -n openshift-file-integrity \
@@ -609,23 +581,26 @@ oc annotate fileintegrity all-nodes -n openshift-file-integrity \
 oc get fileintegritynodestatuses -n openshift-file-integrity   # Succeeded on every node
 ```
 
-`oac-apps/compliance/tools/aide-reinit.sh` does the loop. With `KUBECONFIG` set it only plans: it
-lists the nodes AIDE reports Failed, prints the paths each Failed result
-names, and marks any path the AIDE row in section 9.1 does not call expected.
-`--apply` then annotates one node, waits for the operator to take the
-annotation and for that node to report a newer Succeeded, and moves on. It
-refuses while a MachineConfigPool is updating, and refuses on an unexpected
-path until you look at it and pass `--accept-unexpected`. `--all` takes every
-node (after a node was added or removed, 13.8). Look at the plan before you
-apply: re-initialising makes whatever is on the node the new baseline.
+`oac-apps/compliance/tools/aide-reinit.sh` does the loop.
+
+- With `KUBECONFIG` set it only plans: it lists the nodes AIDE reports Failed,
+  prints the paths each Failed result names, and marks any path the AIDE row in
+  9.1 does not call expected.
+- `--apply` annotates one node, waits for the operator to take the annotation
+  and for that node to report a newer Succeeded, then moves on. It refuses while
+  a MachineConfigPool is updating, and refuses on an unexpected path until you
+  pass `--accept-unexpected`.
+- `--all` takes every node (after a node was added or removed, 13.8).
+
+Read the plan before you apply: re-initialising makes whatever is on the node the
+new baseline.
 
 ### 4.11 ACS init bundle, by hand
 
-The pull secret has to reach the add-on images, not only OpenShift's. The
-install pulls OpenShift alone, so a pull secret from an account without
-ACM and ACS entitlements installs fine and fails later, one image at a
-time, as "denied: Token rejected by upstream registry". Check from any
-node first:
+The pull secret has to reach the add-on images, not only OpenShift's. The install
+pulls OpenShift alone, so a pull secret from an account without ACM and ACS
+entitlements installs fine and fails later, one image at a time, as "denied:
+Token rejected by upstream registry". Check from any node first:
 
 ```
 oc debug node/<a worker> -- chroot /host bash -c '
@@ -634,7 +609,7 @@ oc debug node/<a worker> -- chroot /host bash -c '
   done'
 ```
 
-Any FAIL: the account behind `hub-images/pull-secret` needs those
+On any FAIL, the account behind `hub-images/pull-secret` needs those
 subscriptions, or use a pull secret from one that has them.
 
 Then the hub's init bundle, once Central is up
@@ -651,18 +626,16 @@ oc -n stackrox apply -f $B && rm -P $B
 oc -n stackrox get securedcluster                         # Available within about 5 minutes
 ```
 
-If the SecuredCluster is not Available after 5 minutes, the operator may
-have given up just before the bundle arrived. Nudge it:
+If the SecuredCluster is not Available after 5 minutes, the operator may have
+given up just before the bundle arrived. Nudge it:
 `oc -n stackrox annotate securedcluster stackrox-secured-cluster-services reconcile-nudge=$(date +%s) --overwrite`.
 
-**A cluster registration secret instead, for clusters that do not exist
-yet.** From ACS 5.0 the operator reads a Secret named
-`cluster-registration-secret` (one key, `crs`) in the stackrox namespace,
-runs a `crs` init container in the sensor pod, registers the cluster and
-writes its own certificates. One CRS can onboard many clusters
-(`--max-clusters 0`), so a hub could mint one, keep it in the secret
-store, and let every new cluster register itself instead of someone
-generating a per-cluster init bundle:
+**A cluster registration secret instead, for clusters that do not exist yet.**
+From ACS 5.0 the operator reads a Secret named `cluster-registration-secret` (one
+key, `crs`) in the stackrox namespace, runs a `crs` init container in the sensor
+pod, registers the cluster and writes its own certificates. One CRS can onboard
+many clusters (`--max-clusters 0`), so new clusters could register themselves
+without a per-cluster init bundle:
 
 ```
 oc -n stackrox exec deploy/central -- roxctl central crs generate <name> \
@@ -671,45 +644,47 @@ oc -n stackrox exec deploy/central -- roxctl central crs generate <name> \
   --max-clusters 0 --valid-for 720h --output -
 ```
 
-Two things to know before relying on it. **It only works for a cluster
-Central has never seen:** on an already-registered cluster the handshake
-is refused with "forbidden to use a Cluster Registration Certificate for
-already-existing cluster" (tested on andalusia, 2026-11-25), so an
-existing cluster that loses its certificates still needs an init bundle,
-or must be deleted from Central first. And **it expires**: the default is
-24 hours, so `--valid-for` has to cover the build window. Delivering it
-through the secret store, as the rhacs chart's values ask, is not wired
-up yet (MOC-issues #830).
+Two limits:
+
+- It only works for a cluster Central has never seen. On an already-registered
+  cluster the handshake is refused ("forbidden to use a Cluster Registration
+  Certificate for already-existing cluster"), so a cluster that loses its
+  certificates still needs an init bundle, or must be deleted from Central first.
+- It expires. The default is 24 hours, so `--valid-for` has to cover the build
+  window.
+
+Delivering it through the secret store, as the rhacs chart's values ask, is not
+wired up yet (MOC-issues #830).
 
 ### 4.11a A new SecuredCluster is refused as tainted (RHSB-2026-022)
 
 `bootstrap/setup-acs.sh` in oac-apps (#454) does this workaround, deletes a
-tainted SecuredCluster and applies the init bundle (4.11). It is not yet
-run on a real cluster; the commands below are what it does.
+tainted SecuredCluster and applies the init bundle (4.11). It has not run on a
+real cluster; the commands below are what it does.
 
-Do this **before** the SecuredCluster is created, here and for every cluster
-that joins the hub later. Under OLMv0 the ACS operator's `SecuredCluster` and
+Do this before the SecuredCluster is created, here and for every cluster that
+joins the hub later. Under OLMv0 the ACS operator's `SecuredCluster` and
 `Central` roles aggregate into the default `edit` and `admin` ClusterRoles, so
 anyone with edit in a namespace (the OpenShift Pipelines `pipeline` account
-included) could create a SecuredCluster, and the operator would bind its
-sensor account to cluster-wide roles: a path to cluster-admin. Red Hat's
-bulletin is [RHSB-2026-022](https://access.redhat.com/security/vulnerabilities/RHSB-2026-022)
+included) could create a SecuredCluster, and the operator would bind its sensor
+account to cluster-wide roles: a path to cluster-admin. Red Hat's bulletin is
+[RHSB-2026-022](https://access.redhat.com/security/vulnerabilities/RHSB-2026-022)
 and [KB 7151037](https://access.redhat.com/kb/7151037).
 
-From operator 5.0.2 the operator checks this itself. On the first reconcile of
-a SecuredCluster it reads the `edit` and `admin` ClusterRoles, and if either
-can create one it logs `default edit or admin ClusterRole allows creating
-securedclusters` and sets `Tainted=True`, reason `UnsafeRBAC`, with
-`Irreconcilable=True`. Nothing is deployed. The operator only checks a new
-resource: SecuredClusters that existed before the upgrade were not tainted
-(compliant-dev-infra, compliant-dev-workload0, andalusia, se-prod-hub), and the
-SE staging cluster's, created after it, was (2026-12-14). A tainted resource
-does not recover by itself: fix the roles, then delete it and let Argo CD
-recreate it from git.
+From operator 5.0.2 the operator checks this itself. On the first reconcile of a
+SecuredCluster it reads the `edit` and `admin` ClusterRoles. If either can create
+one, it logs `default edit or admin ClusterRole allows creating securedclusters`
+and sets `Tainted=True`, reason `UnsafeRBAC`, with `Irreconcilable=True`, and
+deploys nothing.
 
-There are two layers and they are separate. The admission policy stops the
-write, and the ClusterRoles are what the operator reads, so the policy alone
-does not clear a taint.
+- It checks only a new resource. SecuredClusters that existed before the
+  upgrade were not tainted; the SE staging cluster's, created after it, was.
+- A tainted resource does not recover by itself. Fix the roles, then delete it
+  and let Argo CD recreate it from git.
+
+There are two separate layers. The admission policy stops the write, and the
+ClusterRoles are what the operator reads, so the policy alone does not clear a
+taint.
 
 1. **Admission policy, every cluster that runs the operator.** The `rhacs`
    chart ships `rhacs-require-cluster-privileges` (oac-apps #421): a create or
@@ -720,20 +695,17 @@ does not clear a taint.
    editor does not. `tests/verify.sh -t t34` checks it exists and denies.
 
 2. **The ClusterRoles, so the operator does not taint.**
-   - **OpenShift 5.0:** not a target, so this is parked
-     (MOC-issues #937; the closed oac-apps #422 has the change), and Red Hat
-     may have a better fix by then. With it, you set
-     `olm.roleAggregation.disable: true` in the cluster's
-     `platform-hardening` values and OLM stops
-     aggregating every operator's APIs into edit, admin and view except a
-     default list of the ones we use, minus `platform.stackrox.io`, within
-     about 15 seconds. An operator installed later is not on the list, so add
-     its group and kind or its APIs stop reaching edit, admin and view.
-   - **OpenShift 4.22:** the OLMConfig has no `roleAggregation` field
-     (4.22.22, 4.22.24 and 4.22.25 payloads checked), and the chart setting
-     fails to apply there ("field not declared"), so leave it off. Until an
-     OpenShift release carries it, strip the aggregation from the four
-     generated ACS roles **just before the SecuredCluster is created**:
+   - **OpenShift 5.0:** not a target, so this is parked (MOC-issues #937; the
+     closed oac-apps #422 has the change). Set `olm.roleAggregation.disable:
+     true` in the cluster's `platform-hardening` values, and within about 15
+     seconds OLM stops aggregating every operator's APIs into edit, admin and
+     view, except a default list of the ones we use, minus
+     `platform.stackrox.io`. An operator installed later is not on the list, so
+     add its group and kind or its APIs stop reaching edit, admin and view.
+   - **OpenShift 4.22:** the OLMConfig has no `roleAggregation` field, and the
+     chart setting fails to apply ("field not declared"), so leave it off. Until
+     a release carries it, strip the aggregation from the four generated ACS
+     roles just before the SecuredCluster is created:
 
      ```
      for r in centrals securedclusters; do
@@ -744,50 +716,47 @@ does not clear a taint.
      for r in edit admin; do oc get clusterrole $r -o json | python3 -c 'import sys,json; d=json.load(sys.stdin); print("'$r'", any("securedclusters" in (x.get("resources") or []) and "create" in (x.get("verbs") or []) for x in d["rules"]))'; done
      ```
 
-     OLM puts the labels back within about three minutes (seen on
-     2026-12-14), so create the SecuredCluster at once, or delete the tainted
-     one so Argo CD recreates it. The check runs on creation only, so the
-     resource stays untainted after the labels return. That also means the
-     exposure returns, which is why the admission policy is not optional.
+     OLM puts the labels back within about three minutes, so create the
+     SecuredCluster at once, or delete the tainted one so Argo CD recreates it.
+     The check runs on creation only, so the resource stays untainted after the
+     labels return. The exposure returns, which is why the admission policy is
+     not optional.
 
-To recover a SecuredCluster that is already tainted: do step 2 for the
-cluster's OpenShift version, then
-`oc -n stackrox delete securedcluster stackrox-secured-cluster-services`. Argo
-CD recreates it within a minute or two (self-heal); if it does not, hard
-refresh the cluster's `rhacs` application. Done on the SE staging cluster on
-2026-12-14 (Available and Deployed within three minutes, sensor certificates
-refreshed from Central). `tests/verify.sh -t t35` fails on a tainted resource.
+To recover a SecuredCluster that is already tainted, do step 2 for the cluster's
+OpenShift version, then
+`oc -n stackrox delete securedcluster stackrox-secured-cluster-services`. Argo CD
+recreates it within a minute or two; if it does not, hard refresh the cluster's
+`rhacs` application. It was Available and Deployed within three minutes on the
+SE staging cluster. `tests/verify.sh -t t35` fails on a tainted resource.
 
 ### 4.12 Record the etcd backup volume outside the hub
 
-So the backup is findable without the hub, its volume has to outlive its
-claim, and its name on the FlashBlade has to be written down off the
-cluster.
+For the backup to be findable without the hub, its volume has to outlive its
+claim, and its name on the FlashBlade has to be written down off the cluster.
 
-- **`Retain`:** set `storage.storageClassName: pure-fb-nfsv4-retain` in the
-  hub's `etcd-backup.yaml`, and `portworx.retain_storage_class: true` in its
-  `portworx.yaml`, before the first sync. The PV is then `Retain` from the
-  start and there is nothing to patch. A claim already on the default class
-  (`Delete`) needs its PV patched by hand, and a claim's class cannot be
-  changed in place: to move one, recreate it. compliant-dev-infra,
-  se-prod-hub and se-core are in that state until their claims are next
-  recreated.
-- **The volume name, by hand:** look up the volume's name on the FlashBlade
-  and record it in Secrets Manager as `cluster/<hub>/etcd-backup-volume`.
-  Repeat if the claim is ever recreated, since the name changes with it.
+- **`Retain`:** set `storage.storageClassName: pure-fb-nfsv4-retain` in the hub's
+  `etcd-backup.yaml` and `portworx.retain_storage_class: true` in its
+  `portworx.yaml`, before the first sync. The PV is then `Retain` from the start.
+  A claim on the default class (`Delete`) needs its PV patched by hand, and a
+  claim's class cannot be changed in place; to move one, recreate it.
+  compliant-dev-infra, se-prod-hub and se-core are in that state until their
+  claims are next recreated.
+- **The volume name, by hand:** look up the volume's name on the FlashBlade and
+  record it in Secrets Manager as `cluster/<hub>/etcd-backup-volume`. Repeat if
+  the claim is recreated, since the name changes with it.
 
 The commands are in the etcd-backup chart's `values.yaml`. The compliance
 evidence PVs should be `Retain` too.
 
 ### 4.13 LVM Storage on the workers
 
-For the hosted clusters' etcd (MOC-issues #772): each worker's second
-disk is encrypted against Tang at install and opened as
-`/dev/mapper/lvms` before kubelet starts (4.2), and `lvmcluster.yaml`
-points the device selector at it (4.6). `node-labels` marks every worker,
-and the hosted-cluster chart's default `lvms-vg0` class is used, so the
-hosted-clusters values set no etcd storage class. Hosted etcd on
-FlashBlade NFS is test-only: it failed on a stale NFS lock (§9).
+For the hosted clusters' etcd (MOC-issues #772): each worker's second disk is
+encrypted against Tang at install and opened as `/dev/mapper/lvms` before kubelet
+starts (4.2), and `lvmcluster.yaml` points the device selector at it (4.6).
+`node-labels` marks every worker, and the hosted-cluster chart's default
+`lvms-vg0` class is used, so the hosted-clusters values set no etcd storage
+class. Hosted etcd on FlashBlade NFS is test-only; it failed on a stale NFS lock
+(§9).
 
 ### 4.14 Scan, tailor, verify
 
@@ -805,53 +774,51 @@ oc -n openshift-compliance get compliancecheckresults -l compliance.openshift.io
 **Archive the first results as the hub's baseline**, in
 `tests/baseline-<hub>.txt`.
 
-Then `verify.sh`, which checks what the steps above set up: FIPS, TLS,
-the scans, ACS, the registry allowlist, SCCs, etcd backups, file
-integrity, LUKS and Tang on every disk, OAuth token timeouts, chrony, the
-API audit profile, USBGuard, default-deny NetworkPolicies, and the
-admission policies on Deny. It also checks that the monitoring those rely
-on actually works - that alerts have a destination (T-26), that no
-ServiceMonitor is being rejected (T-27), and that every PrometheusRule is
-loaded by a ruler and evaluating (T-28) - because each of those fails
-silently and leaves the rest looking healthy.
+Then `verify.sh`, which checks what the steps above set up: FIPS, TLS, the
+scans, ACS, the registry allowlist, SCCs, etcd backups, file integrity, LUKS and
+Tang on every disk, OAuth token timeouts, chrony, the API audit profile,
+USBGuard, default-deny NetworkPolicies, and the admission policies on Deny. It
+also checks that the monitoring those rely on works, because each of these fails
+silently and leaves the rest looking healthy:
+
+- alerts have a destination (T-26)
+- no ServiceMonitor is being rejected (T-27)
+- every PrometheusRule is loaded by a ruler and evaluating (T-28)
 
 ```
 cd $OAT/oac-apps/compliance/tests
 KUBECONFIG=$HUB ./verify.sh
 ```
 
-BUILD.md Part 1 step 7 also has admission-policy dry runs, which create
-nothing: a cleartext FlashBlade StorageClass and four non-compliant
-HostedClusters and NodePools must each be denied, and the compliant ones
-accepted.
+BUILD.md Part 1 step 7 also has admission-policy dry runs, which create nothing:
+a cleartext FlashBlade StorageClass and the non-compliant HostedClusters and
+NodePools must each be denied, and the compliant ones accepted.
 
-**What a hub does not pass, and why.** compliant-dev-infra's baseline is
-**3 distinct rules** (2026-11-24), all known:
+**What a hub does not pass.** compliant-dev-infra's baseline is 3 distinct
+rules, all known:
 
 | Rule | Status |
 |---|---|
-| `kubeadmin-removed` (also CIS) | **Known gap.** The kubeadmin login is a shared account, so the audit log cannot tell who used it (AC-2, IA-2). Removing it safely needs an SSO cluster-admin group first, and a break-glass path for when SSO is down: §11.4 has the order, §11.2 the credential |
-| `configure-network-policies-namespaces` (also CIS) | **TBD for production.** Counted on this hub 2026-11-27: of 36 in-scope namespaces, 10 were already closed and 26 were not. Eight hold no pods, so a default-deny costs nothing; two are HyperShift control-plane namespaces that HyperShift reconciles; the rest need their traffic measured, and a wrong egress rule cuts off a hub component. Measure with ACS, not by guessing, and read §12 first: its generator produces **ingress only**, so egress comes from the flow data by hand. As of 2026-11-30 the eight pod-free namespaces and the ingress half of twelve more are closed (oac-apps #306, #308); the rule stays accepted because T-25 wants both directions and egress is unwritten |
-| `cluster-wide-proxy-set` | **POA&M.** None planned |
+| `kubeadmin-removed` (also CIS) | Known gap. The kubeadmin login is a shared account, so the audit log cannot tell who used it (AC-2, IA-2). Removing it safely needs an SSO cluster-admin group first, and a break-glass path for when SSO is down: §11.4 has the order, §11.2 the credential |
+| `configure-network-policies-namespaces` (also CIS) | To be decided for production. Of 36 in-scope namespaces, 10 were closed and 26 were not. Eight hold no pods, so a default-deny costs nothing; two are HyperShift control-plane namespaces that HyperShift reconciles; the rest need their traffic measured, and a wrong egress rule cuts off a hub component. Measure with ACS, not by guessing, and read §12 first: its generator produces ingress only, so egress comes from the flow data by hand. The eight pod-free namespaces and the ingress half of twelve more are closed (oac-apps #306, #308). The rule stays accepted because T-25 wants both directions and egress is unwritten |
+| `cluster-wide-proxy-set` | POA&M. None planned |
 
-**`verify.sh` T-25 looks at the same ground from the other side.** The
-scan rule asks whether a namespace has any NetworkPolicy; T-25 asks
-whether every pod in it is denied both directions by default, which is
-the property that matters. Namespaces under the gap above are listed in
-`tests/networkpolicy-default-deny-accepted.txt` with a reason and WARN;
-anything else fails. Keep that file honest: a namespace belongs in it
-because its traffic has not been measured yet, not because the check is
-inconvenient.
+`verify.sh` T-25 looks at the same ground from the other side. The scan rule asks
+whether a namespace has any NetworkPolicy; T-25 asks whether every pod in it is
+denied both directions by default, which is the property that matters.
+Namespaces under the gap above are listed in
+`tests/networkpolicy-default-deny-accepted.txt` with a reason and WARN; anything
+else fails. A namespace belongs in that file because its traffic has not been
+measured yet, not because the check is inconvenient.
 
 ---
 
 ## 5. Hosted clusters: what the hub needs first
 
-**The hub passes `verify.sh` first,** with every FAIL fixed or recorded
-as known (4.14), and its ACS Central Available. The hub holds a hosted
-cluster's control plane and data, so it is shown hardened before any
-cluster goes on it. A cluster's PR can be written while that is being
-done; it waits for two approvals anyway.
+**The hub passes `verify.sh` first,** with every FAIL fixed or recorded as known
+(4.14), and its ACS Central Available. The hub holds a hosted cluster's control
+plane and data, so it is shown hardened before any cluster goes on it. A
+cluster's PR can be written meanwhile; it waits for two approvals anyway.
 
 ```
 export KUBECONFIG=$HUB
@@ -870,12 +837,11 @@ oc get validatingadmissionpolicybinding compliant-hosted-clusters \
 | 5.5 | Wildcards to the hosted-clusters router, for Ignition, Konnectivity, OAuth and the agents' `api` checks | `moc-aws` |
 | 5.6 | Compliance values for all hosted clusters (4.10 step 3), including `forwarder.remote.hubIngressCA: false` when the hub's apps certificate is publicly issued | `oac-apps` |
 
-The hub's `router-hosted-clusters` Service must hold its pinned MetalLB
-address. If the Service and the pinned pool are created in the same
-second at bootstrap, the Service can take an address from the default
-pool instead, and MetalLB never moves an assigned address; the agents
-then cannot download their ignition. Delete the Service and let the
-ingress operator recreate it.
+The hub's `router-hosted-clusters` Service must hold its pinned MetalLB address.
+If the Service and the pinned pool are created in the same second, the Service
+can take a default-pool address that MetalLB never moves, and the agents cannot
+download their ignition. Delete the Service and let the ingress operator
+recreate it.
 
 ---
 
@@ -906,17 +872,16 @@ export KUBECONFIG=$HUB
 oc get infraenv -n hardware-inventory hardware-inventory -o jsonpath='{.status.isoDownloadURL}{"\n"}'
 ```
 
-A BMC may refuse to mount that URL itself if it does not trust the hub's
-Let's Encrypt certificate. What worked on Lenovo XCC: open the BMC's web
-console, download the ISO, mount it with "Mount media from client" (keep
-the tab open until the Agent registers), then a one-time CD boot over
-Redfish.
+A BMC may refuse to mount that URL itself if it does not trust the hub's Let's
+Encrypt certificate. On Lenovo XCC: open the BMC's web console, download the ISO,
+mount it with "Mount media from client" (keep the tab open until the Agent
+registers), then do a one-time CD boot over Redfish.
 
-**Wipe the disks before approving, and keep the record.** This is by hand
-(decided 2026-11-25): ESI is being moved away from, and RHOSO18's Ironic,
-which would bring automated cleaning back, is still an open evaluation
-(MOC-issues #793). The discovery ISO runs from memory, so wiping the boot
-disk is fine. On each (`ssh core@<ip>` with the cluster key):
+**Wipe the disks before approving, and keep the record.** This is by hand: ESI is
+being moved away from, and RHOSO18's Ironic, which would bring automated cleaning
+back, is still under evaluation (MOC-issues #793). The discovery ISO runs from
+memory, so wiping the boot disk is fine. On each node (`ssh core@<ip>` with the
+cluster key):
 
 ```
 { hostname; date -u
@@ -932,22 +897,19 @@ disk is fine. On each (`ssh core@<ip>` with the cluster key):
 sudo systemctl restart agent.service      # re-read the empty disks; no reboot needed
 ```
 
-**Keep every `wipe-<node>.txt`.** 800-171 3.8.3 wants the sanitization
-record, not just the sanitization, and the record is the part that gets
-forgotten: compliant-dev-infra's own six nodes have none, because the
-wipe was described as a precondition rather than a step with an output
-(the two SD665s that became workload0's workers do, and <workload-node-1> does). Note that `blkdiscard` is roughly SP 800-88
-*Clear*; a drive's own sanitize or crypto-erase is *Purge*, which a
-cluster holding CUI may need instead. **TODO:** confirm which level
+**Keep every `wipe-<node>.txt`.** 800-171 3.8.3 wants the sanitization record, not
+just the sanitization. compliant-dev-infra's own six nodes have none, because the
+wipe was a precondition rather than a step with an output. `blkdiscard` is
+roughly SP 800-88 *Clear*; a drive's own sanitize or crypto-erase is *Purge*,
+which a cluster holding CUI may need instead. **TODO:** confirm which level
 applies with the authorizing official.
 
-oac-infra's `infra/update-agents.yaml` already approves, labels and names an
-Agent by its MAC (from OpenStack, or `mac_addr` in `00hosts.yaml`). It has
-not been tried on these workers, so the by-hand steps below stay until it is.
+oac-infra's `infra/update-agents.yaml` approves, labels and names an Agent by its
+MAC (from OpenStack, or `mac_addr` in `00hosts.yaml`). It has not been tried on
+these workers, so the by-hand steps below stay until it is.
 
-Approve and label them. This is how it was done the first time, picking
-by product name, and it is kept here only because the warning below is
-about it -- do not run it:
+Approving and labelling by product name is shown only for the warning after it.
+Do not run it:
 
 ```
 oc -n hardware-inventory get agents
@@ -960,13 +922,12 @@ for a in $(oc -n hardware-inventory get agents -o name); do
 done
 ```
 
-**Product name stops being a safe selector the moment the InfraEnv holds
-two clusters' machines of the same model**, which it now does. When
-<workload-node-1> was added to `compliant-dev-workload0` on 2026-12-04,
-the hub's own three SD530 workers still had Agent records in this same
-InfraEnv, `disconnected-unbound` and matching `*SD530*`. The loop above
-would have approved all four and labelled them for workload0, which is
-enough for a NodePool to bind a live hub worker and reinstall it.
+**Product name is not a safe selector once the InfraEnv holds two clusters'
+machines of the same model.** When a node was added to `compliant-dev-workload0`,
+the hub's own three SD530 workers still had Agent records in the same InfraEnv,
+`disconnected-unbound` and matching `*SD530*`. The loop above would have
+approved all four and labelled them for workload0, enough for a NodePool to bind
+a live hub worker and reinstall it.
 
 Read the list first and patch the one Agent by name:
 
@@ -980,19 +941,17 @@ oc -n hardware-inventory label agent <name> --overwrite \
   massopen.cloud/cluster=<cluster> openstack/resource-class=<class>
 ```
 
-The Agent's `hostname` is its discovery NIC's MAC with dashes, so it
-identifies the machine without trusting the model: check it against the
-NIC MACs the BMC reports (`/redfish/v1/Systems/1/EthernetInterfaces/NIC3`
-and `NIC4` on these SD530s, which are the Mellanox ports; NIC1 and NIC2
-are the onboard ones and are down).
+The Agent's `hostname` is its discovery NIC's MAC with dashes, so it identifies
+the machine without trusting the model. Check it against the NIC MACs the BMC
+reports: `/redfish/v1/Systems/1/EthernetInterfaces/NIC3` and `NIC4` on these
+SD530s are the Mellanox ports; NIC1 and NIC2 are the onboard ones and are down.
 
-**The Redfish calls that work on these XCCs.** The firmware (TEI3C4M
-5.00, 2021) has no `VirtualMedia.InsertMedia`, only the Oem
-`LenovoRemoteMapService`, which wants NFS or CIFS. So the ISO goes in
-through the web console at `https://<bmc>` as above, and only the boot
-and the reset are Redfish. Check the mount is visible first: the applet's
-media shows as `Remote1` with `Inserted: true` and `ConnectedVia:
-Applet`, while `EXT1`-`EXT4` stay `NotConnected`.
+**The Redfish calls that work on these XCCs.** The firmware (TEI3C4M 5.00) has
+no `VirtualMedia.InsertMedia`, only the Oem `LenovoRemoteMapService`, which wants
+NFS or CIFS. So the ISO goes in through the web console at `https://<bmc>` as
+above, and only the boot and the reset are Redfish. Check the mount is visible
+first: the applet's media shows as `Remote1` with `Inserted: true` and
+`ConnectedVia: Applet`, while `EXT1`-`EXT4` stay `NotConnected`.
 
 ```
 BMC=<bmc addr>; U=root
@@ -1006,18 +965,16 @@ curl -sk -u "$U:$PW" -X POST \
   -H 'Content-Type: application/json' --data '{"ResetType":"ForceRestart"}'
 ```
 
-`Once`/`Cd` is enough; `UefiTarget` is not needed and
-`UefiTargetBootSourceOverride@Redfish.AllowableValues` is null on this
-firmware, so there is nothing to aim it at. The PATCH returns 200 and the
-reset 204. **Keep the console tab open until the Agent registers**: the
-mount belongs to the applet and goes when the tab does.
+`Once`/`Cd` is enough; `UefiTarget` is not needed (its
+`@Redfish.AllowableValues` is null on this firmware). The PATCH returns 200 and
+the reset 204. Keep the console tab open until the Agent registers: the mount
+belongs to the applet and goes when the tab does.
 
-**Two M.2 bays, one disk, and that is the mirror.** Redfish reports both
-bays populated and healthy on every SD530 checked (480 GB Micron
-MTFDDAV480TDS, two serials), while the Agent's inventory lists exactly
-one disk, `sda` at 447 GiB, plus the virtual CD. That is not a missing
-disk. The controller is a **ThinkSystem M.2 with Mirroring Enablement
-Kit** and it presents a single RAID1 volume:
+**Two M.2 bays, one disk: that is the mirror.** Redfish reports both bays
+populated and healthy on every SD530 checked (480 GB Micron MTFDDAV480TDS, two
+serials), while the Agent's inventory lists exactly one disk, `sda` at 447 GiB,
+plus the virtual CD. Nothing is missing. The controller is a ThinkSystem M.2 with
+Mirroring Enablement Kit, and it presents a single RAID1 volume:
 
 ```
 curl -sk -u root:$PW https://$BMC/redfish/v1/Systems/1/Storage/M.2_Slot7 \
@@ -1028,8 +985,7 @@ curl -sk -u root:$PW https://$BMC/redfish/v1/Systems/1/Storage/M.2_Slot7/Volumes
 # RAID1, 480 GB, 2 drives, Enabled/OK
 ```
 
-**But it is not on everywhere, and the difference was never written
-down.** Measured across all five SD530s in use, 2026-12-04:
+The mirror is not on everywhere. Measured across the five SD530s in use:
 
 ```
 <hub-worker-1>  hub worker        0 volumes   RAID disabled
@@ -1039,10 +995,10 @@ down.** Measured across all five SD530s in use, 2026-12-04:
 <workload-node-2>  workload0 worker  RAID1 480GB, 2 drives, OK
 ```
 
-**Both settings are deliberate, and which one you want depends on the
-cluster's job.** A hub worker runs LVM Storage, and each hosted cluster's
-etcd is a volume in its group (4.13, 13.1). That needs a whole second
-disk, so the mirror has to come apart to expose both M.2s:
+Both settings are deliberate; which you want depends on the node's job. A hub
+worker runs LVM Storage, and each hosted cluster's etcd is a volume in its group
+(4.13, 13.1). That needs a whole second disk, so the mirror has to come apart to
+expose both M.2s:
 
 ```
 # on a hub worker
@@ -1052,23 +1008,22 @@ lsblk -d -o NAME,SIZE,MODEL,SERIAL
 vgs    # vg0  1 PV  447.11g
 ```
 
-The two serials are the `install_drive_serial` and `lvms_drive_wwn` pair
-in `hub-images/group_vars/<hub>/vars.yml`. With RAID1 on there is one
-device and no second disk to give the volume group, and the LVMCluster
-goes Failed with "the volume group vg0 does not exist".
+The two serials are the `install_drive_serial` and `lvms_drive_wwn` pair in
+`hub-images/group_vars/<hub>/vars.yml`. With RAID1 on there is one device and no
+second disk for the volume group, and the LVMCluster goes Failed with "the volume
+group vg0 does not exist".
 
-A hosted-cluster worker hosts no control planes and has no `lvmcluster`
-values, so it needs no second disk. **Leave its RAID1 on**: the root disk
-is then mirrored for free, and <workload-node-1> proves the path works, having
-installed, taken LUKS over Tang and come up Ready with the volume
-underneath.
+A hosted-cluster worker hosts no control planes and has no `lvmcluster` values,
+so it needs no second disk. Leave its RAID1 on: the root disk is mirrored for
+free, and a workload node has installed, taken LUKS over Tang and come up Ready
+on it.
 
-So: RAID off on hub workers, RAID on everywhere else. Check which you
-have before installing, because nothing downstream will tell you.
+So: RAID off on hub workers, RAID on everywhere else. Check which you have
+before installing; nothing downstream will tell you.
 
-**Turning it off needs no console.** Redfish has no action on the volume,
-but the mirroring kit's delete flag is a BIOS attribute. Check the node's
-identity by serial first, then:
+**Turning it off needs no console.** Redfish has no action on the volume, but the
+mirroring kit's delete flag is a BIOS attribute. Check the node's identity by
+serial first, then:
 
 ```
 B=https://$BMC/redfish/v1/Systems/1
@@ -1078,21 +1033,20 @@ curl -sk -u root:$PW -X POST $B/Actions/ComputerSystem.Reset \
   -H 'Content-Type: application/json' -d '{"ResetType":"ForceRestart"}'
 ```
 
-- The settings object is `/Bios/Pending`. A PATCH to `/Bios/Settings`
-  returns success and stages nothing.
+- The settings object is `/Bios/Pending`. A PATCH to `/Bios/Settings` returns
+  success and stages nothing.
 - The flag resets itself to `No` once applied, and the controller's
   `CurrentVDName` goes empty.
-- **Redfish keeps listing the volume** (`Storage/M.2_Slot7/Volumes`)
-  after it is gone. Do not wait for the count to drop; boot the wipe
-  image (13.2) and read the disk table. Tried on <spare-node-1> on 2026-12-17:
-  `lsblk` showed two 447.1G disks.
-- This destroys the mirror. Do it before the wipe, so both disks get
-  wiped and recorded.
+- Redfish keeps listing the volume (`Storage/M.2_Slot7/Volumes`) after it is
+  gone. Do not wait for the count to drop; boot the wipe image (13.2) and read
+  the disk table, which shows two 447.1G disks.
+- This destroys the mirror. Do it before the wipe, so both disks get wiped and
+  recorded.
 
-**Putting the mirror back** (node off, both disks are about to be erased).
-Copy the settings from a node that still has its volume: read
-`Slot7_CurrentVDName`, `CurrentVDRAIDLevel` and `CurrentVDStripeSize` from
-its `/Bios`. The SD530s here are `VD_R1_1`, RAID1, 64K, 447GB.
+**Putting the mirror back** (node off; both disks are about to be erased). Copy
+the settings from a node that still has its volume: read `Slot7_CurrentVDName`,
+`CurrentVDRAIDLevel` and `CurrentVDStripeSize` from its `/Bios`. The SD530s here
+are `VD_R1_1`, RAID1, 64K, 447GB.
 
 ```
 curl -sk -u root:$PW -X PATCH $B/Bios/Pending -H 'Content-Type: application/json' \
@@ -1104,19 +1058,18 @@ curl -sk -u root:$PW -X POST $B/Actions/ComputerSystem.Reset \
   -H 'Content-Type: application/json' -d '{"ResetType":"On"}'   # or ForceRestart
 ```
 
-It is applied at POST (about a minute). `Create` goes back to `No` by
-itself, and `CurrentVDName`, `CurrentVDRAIDLevel`, `CurrentVDState` and
-`CurrentVDCapacity` fill in (`VD_R1_1`, `RAID1`, `Functional`, `447GB`).
-Without these attributes the defaults would build a RAID0 named `New_VD`.
-Tried on <spare-node-1> on 2026-12-18. The node has no OS then, so power it off.
+It is applied at POST (about a minute). `Create` goes back to `No` by itself, and
+`CurrentVDName`, `CurrentVDRAIDLevel`, `CurrentVDState` and `CurrentVDCapacity`
+fill in (`VD_R1_1`, `RAID1`, `Functional`, `447GB`). Without these attributes the
+defaults would build a RAID0 named `New_VD`. The node has no OS then, so power it
+off.
 
-**Reused data disks can carry old RAID metadata.** Turning RAID off in the
-BIOS leaves whatever metadata the disks already hold, and Linux assembles
-it. On 2026-12-14 T-19 failed on `<hub-worker-3>` for this reason: its
-two data disks (Intel `SSDSC2KG960G8R`, not the Micron `MK000960GWJPP` of
-N02 and N03) came up as `ddf_raid_member` and three unused md arrays
-(`md125` to `md127`), with no filesystem and no mounts. Check before
-installing, and wipe if present:
+**Reused data disks can carry old RAID metadata.** Turning RAID off in the BIOS
+leaves whatever metadata the disks hold, and Linux assembles it. T-19 failed on a
+hub worker for this reason: its two data disks (Intel `SSDSC2KG960G8R`, not the
+Micron `MK000960GWJPP` of its siblings) came up as `ddf_raid_member` and three
+unused md arrays (`md125` to `md127`), with no filesystem and no mounts. Check
+before installing, and wipe if present:
 
 ```
 # on the node: any md device, or a RAID signature on a data disk
@@ -1128,21 +1081,18 @@ wipefs -a /dev/sdc /dev/sdd
 blkid -p /dev/sdc /dev/sdd              # exit 2 = no signature (lsblk may stay stale)
 ```
 
-`verify.sh -t t19` reports it as an unencrypted filesystem. Nothing in git
-records the wipe, and it is permanent, so a reinstall of that node starts
-clean.
+`verify.sh -t t19` reports it as an unencrypted filesystem. The wipe is permanent
+and nothing in git records it.
 
-Where the volume exists, LUKS sits on top of the mirror. A volume
-reporting one drive, or `Degraded`, is a failed M.2 and a root disk with
-no redundancy left, which nothing in OpenShift will tell you.
+Where the volume exists, LUKS sits on top of the mirror. A volume reporting one
+drive, or `Degraded`, is a failed M.2 and a root disk with no redundancy left,
+which nothing in OpenShift will tell you.
 
-MOC-issues #857 is about the *additional* drive slots, which this
-controller cannot RAID -- not the boot pair. Do not read a single `sda`
-as the absence of a mirror.
+MOC-issues #857 is about the additional drive slots, which this controller cannot
+RAID, not the boot pair. A single `sda` does not mean there is no mirror.
 
-If a machine ever does enumerate two eligible disks, the assisted
-installer picks one itself and the choice is not stable across
-reinstalls. Check, and pin it:
+If a machine does enumerate two eligible disks, the assisted installer picks one
+itself, and the choice is not stable across reinstalls. Check, and pin it:
 
 ```
 oc -n hardware-inventory get agent <name> -o json | jq -r \
@@ -1163,11 +1113,11 @@ oc -n clusters get hostedcluster <cluster> -o jsonpath='{.spec.fips} {.spec.conf
 oc -n clusters get hostedcluster,nodepool                 # Available, all nodes (about an hour)
 ```
 
-If the sync fails with a `compliant-hosted-clusters` message, fix the
-values, not the policy.
+If the sync fails with a `compliant-hosted-clusters` message, fix the values, not
+the policy.
 
-Get its admin kubeconfig for the next steps. It is a credential: keep it
-out of repos and delete it when done.
+Get its admin kubeconfig for the next steps. It is a credential: keep it out of
+repos and delete it when done.
 
 ```
 umask 077; W0=$(mktemp)
@@ -1175,9 +1125,8 @@ oc -n clusters extract secret/<cluster>-admin-kubeconfig --keys=kubeconfig --to=
 KUBECONFIG=$W0 oc get nodes
 ```
 
-**Check the new worker before moving on.** Four things, and three of
-them are silent when wrong. Measured on <workload-node-1> after it
-joined, 2026-12-04:
+**Check the new worker before moving on.** Four things, and three of them are
+silent when wrong:
 
 ```
 oc debug node/<node> -q --image=registry.access.redhat.com/ubi9/ubi-minimal \
@@ -1191,21 +1140,19 @@ for d in $(lsblk -pnlo NAME,FSTYPE | awk "\$2==\"crypto_LUKS\"{print \$1}"); do
 cat /proc/sys/crypto/fips_enabled'
 ```
 
-- **Exactly one default route, via `br-ex`.** Two means the storage port
-  took one from DHCP and the guard is not applying (6.1.2). This is the
-  one that bites after a reboot rather than at install.
+- **Exactly one default route, via `br-ex`.** Two means the storage port took one
+  from DHCP and the guard is not applying (6.1.2). This bites after a reboot, not
+  at install.
 
-  **What actually holds this is the NNCP, not the MachineConfig.** Verified
-  on both of workload0's general workers, 2026-12-04. The NNCP sets
-  `auto-gateway: false` and `auto-dns: false` on `br-storage`, and nmstate
-  writes those out as `never-default=true` and `ignore-auto-dns=true` in
+  **The NNCP holds this, not the MachineConfig.** The NNCP sets
+  `auto-gateway: false` and `auto-dns: false` on `br-storage`, and nmstate writes
+  those out as `never-default=true` and `ignore-auto-dns=true` in
   `br-storage.nmconnection`. That is the whole of the protection. The
   `80-storage-never-default` MachineConfig ships an `.nmconnection` for each
-  candidate storage port, but once nmstate enslaves the port to the bridge
-  it **rewrites that port's file** down to `controller=br-storage` +
-  `[bridge-port]` with no ipv4 section at all, so the shipped guard for the
-  port in use is gone from disk. Only the file for the port the node did not
-  use still carries it:
+  candidate storage port, but once nmstate enslaves the port to the bridge it
+  rewrites that port's file to `controller=br-storage` + `[bridge-port]` with no
+  ipv4 section, so the shipped guard for the port in use is gone. Only the file
+  for the unused port still carries it:
 
   ```
   # grep -l never-default /etc/NetworkManager/system-connections/*.nmconnection
@@ -1214,87 +1161,79 @@ cat /proc/sys/crypto/fips_enabled'
   # ens5f1np1 is the port in use, and its file has no ipv4 section
   ```
 
-  So an NNCP written without `auto-gateway: false` gets two default routes
-  and the MachineConfig does **not** save it. Read the bridge's settings,
-  never the port's, when checking this:
+  An NNCP written without `auto-gateway: false` gets two default routes, and the
+  MachineConfig does not save it. Check the bridge's settings, never the port's:
   `nmcli -g ipv4.never-default,ipv4.ignore-auto-dns connection show br-storage`.
-  Both must be `yes`. Grep the files only with `sudo` — they are mode 600,
-  and a plain grep finds nothing and looks like an absent guard.
-- **`br-storage` exists with the uplink as a port.** `brif/` should list
-  the storage NIC and a veth. A bridge with no port is the portworx list
-  failure in 13.1, which reaches nothing and reports nothing.
-- **The storage port adds no nameserver.** Do not count them: a healthy
-  node's `/etc/resolv.conf` holds one to three (measured 2026-12-15: one on
-  workload0, two on the dev and SE hubs' workers and on se-core, three on the
-  dev hub's masters). What matters is `ipv4.ignore-auto-dns` being `yes` on
-  `br-storage`, as above. `verify.sh -t t36` checks the default route, the
-  bridge and both settings on every node.
+  Both must be `yes`. Grep the files only with `sudo`; they are mode 600, and a
+  plain grep finds nothing and looks like an absent guard.
+- **`br-storage` exists with the uplink as a port.** `brif/` should list the
+  storage NIC and a veth. A bridge with no port is the portworx list failure in
+  13.1, which reaches nothing and reports nothing.
+- **The storage port adds no nameserver.** Do not count them: a healthy node's
+  `/etc/resolv.conf` holds one to three (one on workload0, two on the dev and SE
+  hubs' workers and on se-core, three on the dev hub's masters). What matters is
+  `ipv4.ignore-auto-dns` being `yes` on `br-storage`. `verify.sh -t t36` checks
+  the default route, the bridge and both settings on every node.
 - **LUKS2 over Tang on root, and `fips_enabled` 1.**
 
-  **Root encryption comes from the hub's `hosted-clusters/<hub>/values.yaml`,
-  and a hub whose values lack it builds unencrypted workers without saying
-  so.** Since oac-apps #448 (2026-12-17) the hosted-cluster chart reads a
-  hub-level `rootDiskEncryption.clevis` (Ignition's clevis stanza: the hub's
-  Tang servers and thumbprints) and gives every Agent pool a
-  `98-root-luks-tang` MachineConfig. A pool opts out with
-  `rootDiskEncryption: false`; a pool that defines its own
-  `98-root-luks-tang` keeps that one. Both hubs set it (dev: one Tang server;
-  SE: three, threshold from the
-  hub's file). The `clevis luks list` loop above prints nothing for an
-  unencrypted node, which reads like a pass. SE staging's
-  `se-staging-workload0-worker` was built before #448, with no LUKS entry
-  (found 2026-12-15, T-19: "no LUKS devices" on both workers); its Tang servers
-  were reachable, so that was not a network fault. Check any pool:
+  Root encryption comes from the hub's `hosted-clusters/<hub>/values.yaml`, and a
+  hub whose values lack it builds unencrypted workers without saying so. The
+  hosted-cluster chart (oac-apps #448) reads a hub-level `rootDiskEncryption.clevis`
+  (Ignition's clevis stanza: the hub's Tang servers and thumbprints) and gives
+  every Agent pool a `98-root-luks-tang` MachineConfig. A pool opts out with
+  `rootDiskEncryption: false`; a pool that defines its own `98-root-luks-tang`
+  keeps that one. Both hubs set it (dev: one Tang server; SE: three).
+
+  The `clevis luks list` loop above prints nothing for an unencrypted node, which
+  reads like a pass. SE staging's `se-staging-workload0-worker` was built before
+  #448 with no LUKS entry (T-19: "no LUKS devices" on both workers), and its Tang
+  servers were reachable, so it was not a network fault. Check any pool:
 
   ```
   oc -n clusters get nodepool <pool> -o jsonpath='{.spec.config[*].name}{"\n"}'
   # an encrypted pool lists 98-root-luks-tang
   ```
 
-  Before relying on it, from a worker:
-  `curl -s -m 5 -o /dev/null -w '%{http_code}' http://<tang>/adv` must print
-  200. The entry applies **only at a node's first boot** and wipes the disk,
-  so a pool built before #448 stays unencrypted until its nodes are replaced
-  (staging is in that state; whether it has been rebuilt since is not
-  checked here). Then `verify.sh -t t19` against the cluster must pass. If the
-  hub's values lack `rootDiskEncryption`, add it there, not per pool.
+  Before relying on it, from a worker, `curl -s -m 5 -o /dev/null -w
+  '%{http_code}' http://<tang>/adv` must print 200. The entry applies only at a
+  node's first boot and wipes the disk, so a pool built before #448 stays
+  unencrypted until its nodes are replaced. Then `verify.sh -t t19` against the
+  cluster must pass. If the hub's values lack `rootDiskEncryption`, add it there,
+  not per pool.
 
-**Both of the node's addresses change, and for different reasons.** The
-machine-network address changes between discovery and the installed node:
-<workload-node-2> was reachable at one address while running the live
-ISO and came back at another on `br-ex`. Take the post-install
-address from `oc get node <name> -o jsonpath='{.status.addresses}'`, not
-from the agent inventory or your shell history, or the first post-join ssh
-fails with "Network is unreachable" and reads like a VPN or node fault.
+**Both of the node's addresses change.**
 
-**The storage address changes when the NIC joins the bridge.** It held
-one address from the discovery-time DHCP profile and came back as
-the next one on `br-storage`, because the bridge is a new DHCP client.
-Expected, and harmless as long as it stays outside the whereabouts pool
-the chart hands to Portworx and object-storage-proxy. Do not record the pre-bridge address anywhere as the node's
-storage address.
+- **Machine network:** the address changes between discovery and the installed
+  node. Take the post-install address from
+  `oc get node <name> -o jsonpath='{.status.addresses}'`, not from the agent
+  inventory or your shell history, or the first post-join ssh fails with "Network
+  is unreachable" and reads like a VPN or node fault.
+- **Storage:** the address changes when the NIC joins the bridge, because the
+  bridge is a new DHCP client. That is expected and harmless as long as the new
+  address stays outside the whereabouts pool the chart hands to Portworx and
+  object-storage-proxy. Do not record the pre-bridge address as the node's
+  storage address.
 
-**If a test Application is managing any of this, delete it before the
-real one appears.** The gateway on compliant-dev-workload0 was deployed
-by a hand-made Argo app pointed at a PR branch, with `prune` and
-`selfHeal` on. Merging the PR adds the cluster label the ApplicationSet
-selects on, so a second app starts managing the same objects and the two
-fight. Delete the test app first, and orphan its resources so there is no
-gap:
+**If a test Application is managing any of this, delete it before the real one
+appears.** The gateway on compliant-dev-workload0 was deployed by a hand-made Argo
+app pointed at a PR branch, with `prune` and `selfHeal` on. Merging the PR adds
+the cluster label the ApplicationSet selects on, so a second app starts managing
+the same objects and the two fight. Delete the test app first, and orphan its
+resources so there is no gap:
 
 ```
 oc -n openshift-gitops delete applications.argoproj.io <test-app> --cascade=orphan
 ```
 
-Use the full `applications.argoproj.io`. Plain `oc delete application`
-resolves to `applications.app.k8s.io` and answers `NotFound`, which reads
-like the app is already gone.
+Use the full `applications.argoproj.io`. Plain `oc delete application` resolves
+to `applications.app.k8s.io` and answers `NotFound`, which reads like the app is
+already gone.
 
 ### 6.4 OIDC keys, SSO, certificates
 
-1. **OIDC keys.** HyperShift sets the issuer; upload the keys before
-   external-secrets and cert-manager need AWS, or cert-manager backs off
-   and the ingress certificate is not issued:
+1. **OIDC keys.** HyperShift sets the issuer. Upload the keys before
+   external-secrets and cert-manager need AWS, or cert-manager backs off and the
+   ingress certificate is not issued:
 
    ```
    cd $OAT/oac-apps
@@ -1302,10 +1241,9 @@ like the app is already gone.
    curl -s <oidc-bucket-url>/<cluster>/.well-known/openid-configuration | jq .issuer
    ```
 
-2. **SSO** needs nothing beyond the Keycloak client (6.1.4) and
-   `oauth.mocsso.enabled: true` in the values. HyperShift removes
-   kubeadmin once oauth-openshift is up. The OAuth route is internal: log
-   in over the VPN.
+2. **SSO** needs only the Keycloak client (6.1.4) and `oauth.mocsso.enabled: true`
+   in the values. HyperShift removes kubeadmin once oauth-openshift is up. The
+   OAuth route is internal; log in over the VPN.
 
 3. **Certificates and secrets** sync from main.
 
@@ -1316,38 +1254,36 @@ like the app is already gone.
 
 ### 6.5 Compliance
 
-Automatic: the cluster is in the hub's `all-managed-clusters` placement,
-the hub has the marker, so `compliance-clusters` (4.10) deploys its
-components as soon as it joins. What is left is per cluster:
+Mostly automatic: the cluster is in the hub's `all-managed-clusters` placement and
+the hub has the marker, so `compliance-clusters` (4.10) deploys its components
+as soon as it joins. What is left is per cluster:
 
-1. **Its values**, if it needs any beyond the hub-wide ones:
-   `values/<hub>/<cluster>/<component>.yaml`. A new operator namespace
-   brings `resource-requests-quota` and the limits rules with it until
-   its guardrails are added. In the cluster's `platform-hardening.yaml` set
+1. **Its values,** if it needs any beyond the hub-wide ones:
+   `values/<hub>/<cluster>/<component>.yaml`. A new operator namespace brings
+   `resource-requests-quota` and the limits rules with it until its guardrails
+   are added. In the cluster's `platform-hardening.yaml`, set
    `imageConfig.samplesRegistry: registry.redhat.io` and keep
-   `imageConfig.enabled: false`: without it the samples operator wants a bare
+   `imageConfig.enabled: false`; otherwise the samples operator wants a bare
    `quay.io` on the allowlist, which `verify.sh` T-32 fails
    ([STEPS-REGISTRY-ALLOWLIST.md](STEPS-REGISTRY-ALLOWLIST.md)).
-2. **Its ACS init bundle**, generated on the hub's Central as in 4.11 but
-   applied with the cluster's kubeconfig, and
-   `securedCluster.clusterName` set in its rhacs values. This is the
-   by-hand step that MOC-issues #830 is about replacing with delivery
-   through the secret store. **A new cluster is the only place the
-   automated path can be tested**, because a cluster registration secret
-   is refused for a cluster Central already knows (4.11), so it is worth
-   deciding which way to go before registering one rather than after.
+2. **Its ACS init bundle,** generated on the hub's Central as in 4.11 but applied
+   with the cluster's kubeconfig, and `securedCluster.clusterName` set in its
+   rhacs values. MOC-issues #830 is about replacing this by-hand step with
+   delivery through the secret store. A new cluster is the only place the
+   automated path can be tested, because a registration secret is refused for a
+   cluster Central already knows (4.11); decide which way to go before
+   registering one.
 3. **Audit forwarding:** add the cluster to the hub's audit-logging
-   `auditWriters.clusters`, and to the hub's etcd-backup
-   `hostedClusters`, which gives it a nightly snapshot CronJob on the
-   hub.
+   `auditWriters.clusters`, and to the hub's etcd-backup `hostedClusters`, which
+   gives it a nightly snapshot CronJob on the hub.
 
 ```
 KUBECONFIG=$W0 oc -n openshift-logging get clusterlogforwarder   # Ready
 ```
 
-If an Argo app for the cluster goes Unknown after guardrails sync, a
-NetworkPolicy may have cut the cluster off from the hub, and Argo cannot
-reach it to fix it. Delete that policy with the cluster's own kubeconfig.
+If an Argo app for the cluster goes Unknown after guardrails sync, a NetworkPolicy
+may have cut the cluster off from the hub, and Argo cannot reach it to fix it.
+Delete that policy with the cluster's own kubeconfig.
 
 ### 6.6 Scan and verify
 
@@ -1360,46 +1296,44 @@ HUB_KUBECONFIG=$HUB KUBECONFIG=$W0 ./verify.sh
 rm -P $W0
 ```
 
-`HUB_KUBECONFIG` is needed: a hosted cluster's control-plane checks, its
-Central and its etcd backups are all read from the hub.
+`HUB_KUBECONFIG` is needed: a hosted cluster's control-plane checks, its Central
+and its etcd backups are all read from the hub.
 
-**Expect** 2 distinct rules on a hosted cluster
-(compliant-dev-workload0's baseline): `cluster-wide-proxy-set`, the same
-POA&M as the hub, and `configure-network-policies-namespaces` for the
-namespaces whose traffic has not been measured yet. Archive the first
-results as that cluster's baseline. T-32 (registry exceptions) must have no
-FAIL: a FAIL names a whole registry on the allowlist, and the fix is in
-[STEPS-REGISTRY-ALLOWLIST.md](STEPS-REGISTRY-ALLOWLIST.md). On a virtualization
-cluster the golden-image DataVolumes in `openshift-virtualization-os-images`
-should be `Succeeded` before you go on to section 7 or 8.
+Expect 2 distinct failing rules on a hosted cluster (compliant-dev-workload0's
+baseline): `cluster-wide-proxy-set`, the same POA&M as the hub, and
+`configure-network-policies-namespaces` for the namespaces whose traffic has not
+been measured yet. Archive the first results as that cluster's baseline.
 
-A `t19` failure such as `unencrypted filesystem(s): /dev/sdb
-ddf_raid_member /dev/md126p1 vfat` is **not** expected. It is old RAID
-metadata on a reused data disk, which Linux has assembled into an old
-array, and not the node's own EFI partition (that is on the install
-disk and is never flagged). Wipe it as in 6.2, "Reused data disks can
-carry old RAID metadata", and keep the output. Seen on
-`<node>` of se-prod-workload0 (2026-12-17): two spare
-120 GB SSDs, one with DDF metadata and a degraded old array.
+- T-32 (registry exceptions) must have no FAIL. A FAIL names a whole registry on
+  the allowlist; the fix is in
+  [STEPS-REGISTRY-ALLOWLIST.md](STEPS-REGISTRY-ALLOWLIST.md).
+- On a virtualization cluster the golden-image DataVolumes in
+  `openshift-virtualization-os-images` should be `Succeeded` before section 7 or 8.
+
+A `t19` failure such as `unencrypted filesystem(s): /dev/sdb ddf_raid_member
+/dev/md126p1 vfat` is not expected. It is old RAID metadata on a reused data disk
+that Linux has assembled into an old array, not the node's own EFI partition
+(that is on the install disk and is never flagged). Wipe it as in 6.2, "Reused
+data disks can carry old RAID metadata", and keep the output. se-prod-workload0
+had it on two spare 120 GB SSDs.
 
 ### 6.7 Rebuilding a hosted cluster under its own name
 
-A hosted cluster cannot go back to an older release, so a downgrade is a
-rebuild. Done for andalusia on 2026-12-15 (5.0.4 back to 4.22.22); it took
-about two hours because of the three leftovers below (MOC-issues #946). Each
-is also a row in the known-failures table (section 9).
+A hosted cluster cannot go back to an older release, so a downgrade is a rebuild.
+andalusia's (5.0.4 back to 4.22.22) took about two hours because of the three
+leftovers below (MOC-issues #946). Each is also a row in the known-failures table
+(section 9).
 
 **Tear down, in this order:**
 
 1. Delete the HostedCluster (and its NodePools) from the hub, and wait until
    its namespace `clusters-<name>` is gone on the hub.
 2. **On the infra cluster, delete any LoadBalancer Service still in
-   `clusters-<name>`** (`oc -n clusters-<name> get svc`). The old router's
-   Service keeps the only address in the `<name>-ingress` MetalLB pool, and
-   the new cluster's router stays `<pending>` with `AllocationFailed: no
-   available IPs`. If the new Service still shows `<pending>` after the
-   address frees, delete the two `kubevirt-cloud-controller-manager` pods in
-   `clusters-<name>` on the hub.
+   `clusters-<name>`** (`oc -n clusters-<name> get svc`). The old router's Service
+   keeps the only address in the `<name>-ingress` MetalLB pool, and the new
+   cluster's router stays `<pending>` with `AllocationFailed: no available IPs`.
+   If the new Service still shows `<pending>` after the address frees, delete the
+   two `kubevirt-cloud-controller-manager` pods in `clusters-<name>` on the hub.
 3. Delete the ManagedCluster, and delete the cluster from Central
    (`DELETE /v1/clusters/<id>`). Central refuses a registration secret for a
    cluster it already knows (4.10).
@@ -1415,10 +1349,9 @@ is also a row in the known-failures table (section 9).
    recovery (strip the four role labels, delete the SecuredCluster) so the
    operator does not taint it.
 4. If `<name>-namespace-guardrails-app` fails with `namespaces
-   "open-cluster-management-addon-observability" not found`, create that
-   namespace in the new cluster and start a new sync of the app. It waits on
-   a label that needs the ingress certificate, which needs the egress policy
-   the app creates.
+   "open-cluster-management-addon-observability" not found`, create that namespace
+   in the new cluster and start a new sync of the app. It waits on a label that
+   needs the ingress certificate, which needs the egress policy the app creates.
 5. Rescan, run `tests/verify.sh`, and replace `tests/baseline-<name>.txt`.
 
 ---
@@ -1429,30 +1362,28 @@ A workload cluster whose GPUs go to KubeVirt VMs rather than to pods.
 
 1. **Values:** `values/<hub>/<cluster>/nvidia-gpu-operator.yaml` with
    `sandboxWorkloads` on and `defaultWorkload: vm-passthrough`, and
-   `nfd-operator.yaml`. `enableTaints` depends on whether the cluster has
-   a worker that is not a GPU node: `false` if every node is one, because
-   the taint would leave platform pods Pending with nowhere to go, and
-   `true` once there is somewhere for them to go, which is what keeps
-   ordinary work off hardware that costs money (oac-apps #366, #371).
-   Turning it on is subject to 7.1 below. That file's
-   existence is what puts the cluster in `compliance-gpu-clusters`
-   (4.10). Not the `massopen.cloud/feature-gpu` label: that placement
-   also installs RHOAI, serverless, service mesh and Kueue, and starts
-   the operator in container mode, which claims the GPUs for pods.
+   `nfd-operator.yaml`.
+   - `enableTaints` is `false` if every node is a GPU node, because the taint
+     would leave platform pods Pending with nowhere to go. It is `true` once
+     there is somewhere for them to go; that keeps ordinary work off hardware
+     that costs money (oac-apps #366, #371). Turning it on is subject to 7.1.
+   - That file's existence puts the cluster in `compliance-gpu-clusters` (4.10).
+     Do not use the `massopen.cloud/feature-gpu` label: that placement also
+     installs RHOAI, serverless, service mesh and Kueue, and starts the operator
+     in container mode, which claims the GPUs for pods.
 2. **HyperConverged**, in the openshift-virtualization chart values:
    `permittedHostDevices` for the GPU's PCI id, and `maxHotplugRatio: 1`.
    At the default 4, QEMU refuses GPUs to VMs over 63 vCPUs.
-3. **`vfio_iommu_type1` at boot**, a NodePool MachineConfig. The GPU
-   Operator's VFIO manager loads `vfio-pci` but not this backend, so
-   passthrough needs both: the binding from the operator and the module
-   from git. Without it the node still advertises its GPUs and only a
-   VM's start fails, which is why `verify.sh` T-07 checks
-   `/sys/module/vfio_iommu_type1` on each passthrough node.
-4. About a minute after the operator is Succeeded, each node advertises
-   its GPU resource and every GPU is on `vfio-pci`.
-5. `../vms/gpu/test-gpu-vm.sh` with `NAMESPACE=gpu-test GPU_COUNT=1`
-   claims a billable GPU while it runs and deletes the VM on exit. Delete
-   the namespace after.
+3. **`vfio_iommu_type1` at boot**, a NodePool MachineConfig. The GPU Operator's
+   VFIO manager loads `vfio-pci` but not this backend, so passthrough needs both:
+   the binding from the operator and the module from git. Without it the node
+   still advertises its GPUs and only a VM's start fails, so `verify.sh` T-07
+   checks `/sys/module/vfio_iommu_type1` on each passthrough node.
+4. About a minute after the operator is Succeeded, each node advertises its GPU
+   resource and every GPU is on `vfio-pci`.
+5. `../vms/gpu/test-gpu-vm.sh` with `NAMESPACE=gpu-test GPU_COUNT=1` claims a
+   billable GPU while it runs and deletes the VM on exit. Delete the namespace
+   after.
 6. **Scan fallout:** quotas for `nvidia-gpu-operator` and `openshift-nfd`;
    the operator's DaemonSets (no limits) and its nine `nvidia-*` SCCs
    (all capabilities) join the vendor exemptions. NFD creates
@@ -1464,85 +1395,78 @@ A workload cluster whose GPUs go to KubeVirt VMs rather than to pods.
 ### 7.1 Who tolerates the GPU taint
 
 With `enableTaints: true`, NFD taints a node per detected card with
-`nvidia.com/gpu.product:NoSchedule`. That taint is the thing keeping
-ordinary work off GPU hardware, so anything that does want a GPU has to
-say so. Three groups, and only one of them is anybody's to remember:
+`nvidia.com/gpu.product:NoSchedule`. That taint keeps ordinary work off GPU
+hardware, so anything that wants a GPU has to say so. Three groups, and only one
+of them is anybody's to remember:
 
-- **The compliance agents**, which must run everywhere regardless. AIDE,
-  the audit collector and FileIntegrity already tolerate it from the
-  charts' defaults, on every cluster. Check it rather than assume it:
-  this is the precondition MOC-issues #858 exists to enforce, and a
-  missing toleration means a GPU node with no file-integrity monitoring,
-  which is a compliance gap that nothing will report as one.
+- **The compliance agents,** which must run everywhere. AIDE, the audit collector
+  and FileIntegrity tolerate it from the charts' defaults, on every cluster.
+  Check it rather than assume it (MOC-issues #858): a missing toleration means a
+  GPU node with no file-integrity monitoring, a compliance gap nothing will
+  report.
 - **Node pools the platform creates.** A pool with `hostDevices` gets the
-  toleration from the `hosted-cluster` chart (oac-apps #372), so a GPU
-  pool added later works without anyone remembering.
-- **A tenant's own GPU workload**, which is nobody's default. A tenant
-  VM or pod asking for a GPU resource carries
+  toleration from the `hosted-cluster` chart (oac-apps #372), so a GPU pool added
+  later works without anyone remembering.
+- **A tenant's own GPU workload,** which is nobody's default. A tenant VM or pod
+  asking for a GPU resource carries
 
       tolerations:
         - key: nvidia.com/gpu.product
           operator: Exists
           effect: NoSchedule
 
-  itself. There is no admission controller adding it: `patch-operator` is
-  being removed (MOC-issues #831), and `ExtendedResourceToleration` would
-  only help if the taint key were the extended resource's own name, which
-  it is not. So this has to be told to tenants, not just set in a chart.
-  `../vms/gpu/test-gpu-tenant-pinning.sh` asserts the contract, and its
-  second case is what fails when the toleration is missing: the launcher
-  stays Pending and the scheduler's only complaint is "untolerated
-  taint", which reads like a capacity problem.
+  itself. No admission controller adds it: `patch-operator` is being removed
+  (MOC-issues #831), and `ExtendedResourceToleration` would help only if the
+  taint key were the extended resource's own name, which it is not. So tenants
+  have to be told. `../vms/gpu/test-gpu-tenant-pinning.sh` asserts the contract;
+  its second case fails when the toleration is missing, and the launcher stays
+  Pending with only "untolerated taint" from the scheduler, which reads like a
+  capacity problem.
 
-**GPUs cost money.** Stop a VM that is holding GPUs when it is not in
-use, and remember that stopping it needs the follow-up in §8.
+**GPUs cost money.** Stop a VM that is holding GPUs when it is not in use; §8 has
+the follow-up that stopping needs.
 
 ## 8. A GPU VM cluster
 
-A KubeVirt hosted cluster whose workers are VMs on a GPU hypervisor
-cluster (§7), as andalusia runs on compliant-dev-workload0.
+A KubeVirt hosted cluster whose workers are VMs on a GPU hypervisor cluster (§7),
+as andalusia runs on compliant-dev-workload0.
 
-- **Hub `hcp-config`:** the hypervisor under `hypervisorClusters`. The
-  hub writes `<hypervisor>-kubeconfig` in `clusters` from Secrets
-  Manager, which the hypervisor's PushSecret keeps current.
-- **On the hypervisor:** `hypervisor-cluster.yaml` lists the VM cluster
-  and its namespace; `metallb.yaml` pins its ingress address for that
-  namespace only. The hypervisor's own router keeps its pool.
-- **The VM cluster:** its API on the hub's pool, FIPS from the hub
-  default, the VM's vCPUs, memory, disk and GPUs. No disk encryption in
-  the guest: the FlashBlade encrypts at rest (CMVP #5000).
-- **Back the VM with 1Gi hugepages**, reserved on the hypervisor's nodes
-  at boot and set on the VM through HyperShift's
-  `kubevirt-vm-jsonpatch` NodePool annotation. Without them a large VM
-  with passed-through GPUs takes about 19 s to start, outlasting
-  virt-handler's SyncVMI timeout, and ends up a transient libvirt domain
-  whose later hot-plugs all fail (§9). With them it starts in 5 to 7 s.
-- **`evictionStrategy: None`**, so draining a hypervisor node shuts the
-  VM down instead of waiting on CAPK (§9). Leave `autoRepair` off, or it
-  fights a VM parked with `virtctl stop`. Tested on 2026-11-25: the drain
-  finished in 54 s, the VM restarted itself on the other node in about
-  40 s, and the CAPI Machine stayed `Running`, so neither the by-hand VMI
-  delete nor the Machine-failure clear below was needed.
+- **Hub `hcp-config`:** the hypervisor under `hypervisorClusters`. The hub writes
+  `<hypervisor>-kubeconfig` in `clusters` from Secrets Manager, which the
+  hypervisor's PushSecret keeps current.
+- **On the hypervisor:** `hypervisor-cluster.yaml` lists the VM cluster and its
+  namespace; `metallb.yaml` pins its ingress address for that namespace only. The
+  hypervisor's own router keeps its pool.
+- **The VM cluster:** its API on the hub's pool, FIPS from the hub default, the
+  VM's vCPUs, memory, disk and GPUs. No disk encryption in the guest; the
+  FlashBlade encrypts at rest (CMVP #5000).
+- **Back the VM with 1Gi hugepages,** reserved on the hypervisor's nodes at boot
+  and set on the VM through HyperShift's `kubevirt-vm-jsonpatch` NodePool
+  annotation. Without them a large VM with passed-through GPUs takes about 19 s
+  to start, which outlasts virt-handler's SyncVMI timeout, and ends up a
+  transient libvirt domain whose later hot-plugs all fail (§9). With them it
+  starts in 5 to 7 s.
+- **`evictionStrategy: None`,** so draining a hypervisor node shuts the VM down
+  instead of waiting on CAPK (§9). Leave `autoRepair` off, or it fights a VM
+  parked with `virtctl stop`. A drain then finishes in about a minute, the VM
+  restarts on the other node in about 40 s, and the CAPI Machine stays `Running`,
+  so neither the by-hand VMI delete nor the Machine-failure clear is needed.
 - **Inside the VM cluster:** the GPU Operator in container mode
-  (`sandboxWorkloads` off, NFD taints off), from the same values file
-  that puts it in `compliance-gpu-clusters`.
-- **Its own compliance values:** the use notice, guardrails for its
-  namespaces, `nvidia-gpu-operator`, `openshift-nfd` and
-  `external-secrets`, or the scan's `banner-or-login-template-set`,
-  `openshift-motd-exists` and `resource-requests-quota` fail. Scan
-  results land on the infra storage class, not `pure-fb-nfsv4`. Leave
-  nfs-tls out: it goes only to Portworx clusters.
-- **On the hypervisor, after the VM cluster arrives:** its namespace is
-  new there and needs a quota (HyperShift's virt-launcher NetworkPolicy is already
-  there), and HyperShift's
-  `default-ingress-passthrough` route needs the route annotations, which
-  the ACM policies (platform-hardening `routeAnnotations`) apply by
-  themselves.
-- **After every restart,** re-initialise AIDE in the VM cluster: the GPU
-  driver rebuild changes files. Expect the GPUs back in about 10 minutes.
-- **verify.sh on the hypervisor** would fail T-17 (billing) for the VM's
-  GPUs; `GPU_CLAIM_ALLOW_NS` names the VM's namespace so they WARN
-  instead.
+  (`sandboxWorkloads` off, NFD taints off), from the same values file that puts it
+  in `compliance-gpu-clusters`.
+- **Its own compliance values:** the use notice, guardrails for its namespaces,
+  `nvidia-gpu-operator`, `openshift-nfd` and `external-secrets`, or the scan's
+  `banner-or-login-template-set`, `openshift-motd-exists` and
+  `resource-requests-quota` fail. Scan results land on the infra storage class,
+  not `pure-fb-nfsv4`. Leave nfs-tls out: it goes only to Portworx clusters.
+- **On the hypervisor, after the VM cluster arrives:** its namespace is new there
+  and needs a quota (HyperShift's virt-launcher NetworkPolicy is already there).
+  HyperShift's `default-ingress-passthrough` route needs route annotations, which
+  the ACM policies (platform-hardening `routeAnnotations`) apply.
+- **After every restart,** re-initialise AIDE in the VM cluster: the GPU driver
+  rebuild changes files. Expect the GPUs back in about 10 minutes.
+- **`verify.sh` on the hypervisor** fails T-17 (billing) for the VM's GPUs;
+  `GPU_CLAIM_ALLOW_NS` names the VM's namespace so they WARN instead.
 
 ---
 
@@ -1551,57 +1475,48 @@ cluster (§7), as andalusia runs on compliant-dev-workload0.
 ### 9.0 Before blaming compliance
 
 These clusters have a lot switched on, so almost any anomaly has a ready
-compliance explanation. That explanation is the one nobody questions, because
-it fits the symptom and agrees with what we already suspect the boundary
-costs. It is also the one that has been wrong most often.
+compliance explanation, and it is the one most often wrong.
 
-**The rule: an anomaly that *could* be compliance-caused needs a measurement
-from outside the boundary before the attribution is written down.** An anomaly
-alone is ordinary debugging. The conjunction is what triggers this.
+**The rule: an anomaly that could be compliance-caused needs a measurement from
+outside the boundary before the attribution is written down.** An anomaly alone
+is ordinary debugging; the conjunction triggers this.
 
-The controls that get blamed: FIPS mode, the RHCOS audit rules, LUKS2 with
-Tang, AIDE and file integrity, default-deny NetworkPolicies, the platform
-hardening, mTLS between components, `podPidsLimit`, the egress proxy, NFS and
-portworx TLS.
+The controls that get blamed: FIPS mode, the RHCOS audit rules, LUKS2 with Tang,
+AIDE and file integrity, default-deny NetworkPolicies, the platform hardening,
+mTLS between components, `podPidsLimit`, the egress proxy, NFS and portworx TLS.
 
 The non-compliant clusters are the oac-dev ones (kubeconfigs in 2.1). When the
-thing in question has no counterpart there, the baseline still usually
-survives one step down, in this order:
+thing in question has no counterpart there, the baseline usually survives one
+step down, in this order:
 
 1. **Baseline the environment, not the component.** Most of the compliance
-   machinery is not itself FIPS-gated: the Compliance Operator, COO and the
-   file-integrity operator are ordinary operators that install anywhere. Put
-   it on a non-compliant cluster. That separates "this component is buggy"
-   from "this component is buggy in FIPS mode on a hardened node", which is
-   the actual question. Genuinely un-baselineable things are a short list:
-   the Tang disk binding, FIPS mode itself, the hardened MachineConfigs.
-2. **Toggle the one control suspected**, not the whole boundary — the audit
-   rules unloaded, the policy deleted.
-3. **Compare across our own compliant clusters**, hub against workload0
-   against andalusia. This cannot tell you whether compliance is the cause,
-   but it cheaply isolates whether it is *this* cluster, which is often what
-   you actually wanted to know.
+   machinery is not FIPS-gated: the Compliance Operator, COO and the
+   file-integrity operator install anywhere. Put it on a non-compliant cluster.
+   That separates "this component is buggy" from "this component is buggy in FIPS
+   mode on a hardened node". Only a short list cannot be baselined: the Tang disk
+   binding, FIPS mode itself, the hardened MachineConfigs.
+2. **Toggle the one control suspected,** not the whole boundary: unload the audit
+   rules, delete the policy.
+3. **Compare across our own compliant clusters:** hub, workload0, andalusia. This
+   cannot show whether compliance is the cause, but it cheaply shows whether it
+   is this cluster.
 
 If none is possible, write that down and name what it leaves unproven: "no
-baseline available, this exists only inside the boundary, so the attribution
-to FIPS is unverified." An unverified attribution that says so is fine. A
-confident one that was never tested is what this section exists to prevent.
+baseline available, this exists only inside the boundary, so the attribution to
+FIPS is unverified."
 
-**Two worked examples.**
+Two examples:
 
-MOC-issues #845, the ACS console reporting its database unavailable. A
-database that stops answering, on a FIPS cluster, on NFS, with Postgres: there
-were two ready compliance explanations and a week went into the storage one.
-Neither was right. `central-db`'s readiness probe was queueing behind a burst
-of ~900 connections a minute that Central opens to its own database, at :50
-to :55 of every minute. What identified it was not a baseline but the
-periodicity — compliance controls do not arrive on a schedule. Worth keeping
-for that: *when a symptom has a clock, stop looking at infrastructure.*
-
-MOC-issues #745, the cost of the audit rules, is the pattern done right. It
-measured syscall cost with the 224 rules loaded and without: `getppid` 0.94 ->
-2.8 us. The comparison is the finding rather than a promise, and it took one
-afternoon.
+- **MOC-issues #845, the ACS console reporting its database unavailable.** On a
+  FIPS cluster, on NFS, with Postgres, there were two ready compliance
+  explanations and a week went into the storage one. Neither was right.
+  `central-db`'s readiness probe was queueing behind a burst of about 900
+  connections a minute that Central opens to its own database, at :50 to :55 of
+  every minute. The periodicity identified it: compliance controls do not arrive
+  on a schedule. When a symptom has a clock, stop looking at infrastructure.
+- **MOC-issues #745, the cost of the audit rules,** is the pattern done right. It
+  measured syscall cost with the 224 rules loaded and without (`getppid` 0.94 to
+  2.8 us), in one afternoon.
 
 ### 9.1 The table
 
@@ -1613,7 +1528,7 @@ afternoon.
 | `agent create image` fails: "could not decode YAML for openshift/._98-...: control characters are not allowed" | macOS `tar` added AppleDouble files | Delete `._*` in `work`, rebuild; tar with `COPYFILE_DISABLE=1`. The FIPS build host avoids this |
 | moc-aws apply fails: "Please check .well-known/openid-configuration" | The OIDC documents were not uploaded yet | Upload (4.5 or 6.4), re-run the apply |
 | AWS rejects the cluster's tokens after a rebuild | `setup-oidc.sh` without `-f` kept the old cluster's keys in S3 | Run it again with `-f` |
-| A hosted KubeVirt node replacement stalls: the NodePool never drains the old node, the new VM sits at "DataVolume import in progress"; the HyperShift operator or CAPK logs a rejected `KubevirtMachine` status patch | On a hub with MCE 5.0, the CAPI KubeVirt provider patches `status.conditions` with empty messages for healthy conditions, and the CRD the HyperShift operator applies requires `message` of at least 1 character. The hub's `kubevirtmachines.infrastructure.cluster.x-k8s.io` CRD has had `minLength` removed from `status.conditions.message` by hand since 2026-12-12 (compliant-dev-infra); it is not in git and the operator may put it back | Remove `minLength` from that field of the CRD again (`oc edit crd`), and check it first on any hub that goes to MCE 5.0 before replacing a hosted node. The provider is the hub's, not the hosted cluster's, so 4.22 hosted clusters are affected too. Watch for a Red Hat fix, then drop the edit |
+| A hosted KubeVirt node replacement stalls: the NodePool never drains the old node, the new VM sits at "DataVolume import in progress"; the HyperShift operator or CAPK logs a rejected `KubevirtMachine` status patch | On a hub with MCE 5.0, the CAPI KubeVirt provider patches `status.conditions` with empty messages for healthy conditions, and the CRD the HyperShift operator applies requires `message` of at least 1 character. On compliant-dev-infra, `minLength` has been removed by hand from `status.conditions.message` in the hub's `kubevirtmachines.infrastructure.cluster.x-k8s.io` CRD; it is not in git and the operator may put it back | Remove `minLength` from that field of the CRD again (`oc edit crd`). Check it first on any hub that goes to MCE 5.0 before replacing a hosted node. The provider is the hub's, so 4.22 hosted clusters are affected too. Drop the edit once Red Hat fixes it |
 | A hosted cluster rebuilt under the same name: `router-default` stays `<pending>`, `ingress` Degraded, `AllocationFailed: no available IPs` on the infra cluster | The old cluster's router LoadBalancer Service in `clusters-<name>` on the infra cluster still holds the only IP in the `<name>-ingress` MetalLB pool | Delete the old Service (the one older than the cluster), then restart the `kubevirt-cloud-controller-manager` pods in `clusters-<name>` on the hub if the new Service stays `<pending>`; add this to the teardown |
 | A rebuilt cluster's `namespace-guardrails-app` fails "namespaces open-cluster-management-addon-observability not found", cert-manager cannot reach Let's Encrypt (default-deny without `allow-egress-acme-dns01`), the ingress certificate is never issued | Circular: the namespace comes from ACM's observability add-on, which waits for the `openshiftVersion` label, which needs the cluster version Available, which needs ingress and its certificate | `oc create ns open-cluster-management-addon-observability` in the new cluster (ACM adopts it), then start a new sync of the app: `oc -n openshift-gitops patch applications.argoproj.io <name>-namespace-guardrails-app --type merge -p '{"operation":{"initiatedBy":{"username":"manual"},"sync":{"prune":true}}}'` (automated retries stop after five) |
 | A rebuilt cluster's SecuredCluster is `Irreconcilable`, "tainted resource" | The operator checks the edit/admin ClusterRoles on creation (4.11a); and Central has no entry for the cluster (deleted at teardown) | 4.11a recovery, plus a CRS in `stackrox/cluster-registration-secret` made by `roxctl central crs generate <name> --max-clusters 1 --valid-for 24h` before the SecuredCluster is recreated |
@@ -1621,14 +1536,14 @@ afternoon.
 | New volumes fail; tlshd logs "Certificate signer not found" | tlshd reads its CA only at startup | `oc -n nfs-tls rollout restart daemonset/tlshd` |
 | Every S3 request returns 503, proxy health checks pass | HAProxy verified the FlashBlade's certificate against the client's Host header | Fixed in oac-apps [#174](https://github.com/CCI-MOC/oac-apps/pull/174). The realm certificate must also be a CA (2.6) |
 | Loki discards hosted audit lines | The application tenant's line size and rate limits | `loki.tenantLimits` in the hub's audit-logging values (already set) |
-| A backup CronJob's Job fails with `copy hash <x> != <y>` | The snapshot is streamed out of the etcd pod with `oc exec cat`, and the copy arrived corrupt. The hash check is refusing a bad backup, which is correct. It gets likelier as the snapshot grows, and `backoffLimit` is 3, so a day's backup can be lost silently (MOC-issues #833) | Run one by hand: `oc create job -n etcd-backup --from=cronjob/etcd-backup-<cluster> etcd-backup-<cluster>-manual-<stamp>`. **Name it with the CronJob's name as the prefix**, or `verify.sh` T-14 will not count it and will keep reporting that backups have stopped while a good one sits on the volume |
+| A backup CronJob's Job fails with `copy hash <x> != <y>` | The snapshot is streamed out of the etcd pod with `oc exec cat`, and the copy arrived corrupt. The hash check is correctly refusing a bad backup. It gets likelier as the snapshot grows, and `backoffLimit` is 3, so a day's backup can be lost silently (MOC-issues #833) | Run one by hand: `oc create job -n etcd-backup --from=cronjob/etcd-backup-<cluster> etcd-backup-<cluster>-manual-<stamp>`. Use the CronJob's name as the prefix, or `verify.sh` T-14 will not count it and will keep reporting that backups have stopped |
 | A hosted cluster's API returns 500, "failing health checks: etcd"; etcd logs "took too long" | etcd's WAL file creation blocked on a stale NFS lock on the FlashBlade | Delete the stale `member/wal/*.tmp` file in etcd-0, then delete the etcd-0 pod. Hosted etcd belongs on LVM Storage (4.13), not NFS |
-| Masters go NotReady in turn, etcd restarts | Not established. Seen only on the first test hub's 4-socket Broadwell FC830s, where etcd passed its 4,096-thread limit under TLS handshake bursts. Attributed to FIPS and large core count, neither proven (MOC-issues #870) | Try `nr_cpus=40` on its own and not with USBGuard, so the result is readable. It mitigated rather than fixed: spells went from hourly to a few a day. Not worth doing pre-emptively on a healthy cluster |
+| Masters go NotReady in turn, etcd restarts | Not established. Seen only on the first test hub's 4-socket Broadwell FC830s, where etcd passed its 4,096-thread limit under TLS handshake bursts. FIPS and large core count were blamed; neither is proven (MOC-issues #870) | Try `nr_cpus=40` alone, not with USBGuard, so the result is readable. It mitigated rather than fixed: spells went from hourly to a few a day. Do not do it pre-emptively on a healthy cluster |
 | A kube-apiserver rollout stops: `installer-N` Pending on one master, the node `Unknown` | That master's kubelet froze at the moment its own API server switched revision; etcd on it stayed healthy | A graceful shutdown hangs on a node in this state. Check the other two masters' etcd members are healthy, then power-cycle it from its iDRAC (`racadm serveraction powercycle`). Back in about 9 minutes |
 | A hosted cluster loses its compliance namespaces | An ApplicationSet deleted its Applications when the cluster left the placement | `preserveResourcesOnDeletion: true` (already set; BUILD.md Part 2 step 3) |
 | A new hosted cluster's ACM add-ons crash-loop ("dial tcp <service-ip>:443: i/o timeout"), cluster-proxy down, every Argo app for it Unknown | An Egress NetworkPolicy isolated the namespace before the API and DNS rule arrived; the agents lost the API server and Argo could not finish | Fixed by the API and DNS egress rule in sync wave -1 (oac-apps [#282](https://github.com/CCI-MOC/oac-apps/pull/282)). To recover a cluster already in this state, render its policies and apply them with the cluster's own kubeconfig, then restart the add-on pods |
-| A new hosted cluster's guardrails app stops after the wave -1 policy; cluster-proxy cannot reach the hub (seen on se-staging-workload0) | `allow-egress-api-dns` isolated the add-on namespace to the API and DNS, and the policy that lets cluster-proxy reach the hub's apps address was a separate extra policy at wave 0; in between, Argo's tunnel dropped and it could not apply wave 0 | Put the hub's routes in the same policy with `egress.withApiAndDns` in the add-on namespace's guardrails values (oac-apps #401, merged 2026-12-11). A hand-applied NetworkPolicy is no longer needed; if one is left from before (`allow-egress-hub-apps`, no Argo tracking ID), delete it once the new rule has synced and the tunnel is up |
-| A guardrails app waits at sync wave -1 and never finishes | A namespace in its guardrails values does not exist on that cluster; guardrails create policies in a namespace, not the namespace. `assisted-installer` exists only on a cluster the Assisted Installer built | Remove the entry (se-staging-workload0, oac-apps #402, merged 2026-12-11), or create the namespace first. Add it back when nodes join through Assisted |
+| A new hosted cluster's guardrails app stops after the wave -1 policy; cluster-proxy cannot reach the hub (seen on se-staging-workload0) | `allow-egress-api-dns` isolated the add-on namespace to the API and DNS, and the policy that lets cluster-proxy reach the hub's apps address was a separate extra policy at wave 0; in between, Argo's tunnel dropped and it could not apply wave 0 | Put the hub's routes in the same policy with `egress.withApiAndDns` in the add-on namespace's guardrails values (oac-apps #401). A hand-applied NetworkPolicy is no longer needed; delete one left from before (`allow-egress-hub-apps`, no Argo tracking ID) once the new rule has synced and the tunnel is up |
+| A guardrails app waits at sync wave -1 and never finishes | A namespace in its guardrails values does not exist on that cluster; guardrails create policies in a namespace, not the namespace. `assisted-installer` exists only on a cluster the Assisted Installer built | Remove the entry (oac-apps #402), or create the namespace first. Add it back when nodes join through Assisted |
 | `openshift-samples` Degraded: "global openshift image configuration prevents the creation of imagestreams" | `samplesRegistry` is empty, and the samples operator then wants a bare `quay.io` on the allowlist | Set `imageConfig.samplesRegistry: registry.redhat.io` in the cluster's `platform-hardening.yaml`. **Do not add a bare `quay.io`**; it fails T-32 (STEPS-REGISTRY-ALLOWLIST.md, step 3) |
 | `verify.sh` T-32: "`quay.io` (or `nvcr.io`, `docker.io`, `ghcr.io`) is allowed but has no recorded FIPS decision" | The allowlist names a whole registry; a decision can only be recorded for a repository | Replace it with the repositories the cluster uses (STEPS-REGISTRY-ALLOWLIST.md, steps 1 and 2). Do not add the bare registry to `image-fips-accepted.txt` |
 | T-32 warns `docker.io/haproxy is allowed but no running pod uses it` while pods use it | T-32 matches `repo:tag` against a repository entry only under a `/` | A false warning; ignore it until `verify.sh` is fixed |
@@ -1646,7 +1561,7 @@ afternoon.
 | An operator looks monitored but has no metrics: ServiceMonitors present, Services with endpoints, nothing in Prometheus | The namespace carries no `openshift.io/cluster-monitoring` label, so the platform Prometheus will not read it, and the operator's ServiceMonitor uses a bearer token file, which user workload monitoring refuses. The only sign is an `InvalidConfiguration` event | `oc get events -n <ns> --field-selector reason=InvalidConfiguration`. If the chart owns the namespace, label it as `charts/metallb` now does (oac-apps#302). T-27 catches it; MOC-issues #834 |
 | An alerting rule never fires and never errors | A PrometheusRule in a user namespace is evaluated by **Thanos Ruler**, not by `prometheus-user-workload`, and only Thanos Ruler can see platform metrics such as `kube_cronjob_*` through thanos-querier. A rule needing those, placed where the other evaluates it, is a silent no-op. A namespace with no cluster-monitoring label plus `openshift.io/user-monitoring=false` on the rule is read by nobody at all | Check which ruler holds it: `oc exec thanos-ruler-user-workload-0 -n openshift-user-workload-monitoring -c thanos-ruler -- curl -s localhost:10902/api/v1/rules`. T-28 checks every rule is loaded somewhere and healthy |
 | A new worker is **Ready**, but the LVMCluster goes Failed: "the volume group vg0 does not exist (or was not tagged properly with @lvms)" | The worker is not in `vars.yml`'s worker list, so `lvms-disk.sh`'s hostname `case` falls through `*) exit 0` and never claims its LVM disk | Add it (13.1) and re-render `98-worker-lvms-disk`. Nothing about the node looks wrong until you look for `/dev/mapper/lvms` |
-| The ACS console says "The database is currently not available", then recovers by itself a few seconds later, repeatedly | Not a fault, and not storage. Central opens about 900 connections a minute to its own database in a six-second burst at :50-:55 of every minute. The postmaster serialises accepting and forking them, each backend paying an OpenSSL initialisation under FIPS, so `central-db`'s readiness probe — `pg_isready` with `timeoutSeconds: 1` — queues behind the burst and times out. Three failures and the kubelet drops `central-db` from the Service endpoints, which is the banner. Measured p50 136 ms, p99 1204 ms, max 1613 ms (MOC-issues #845) | Nothing to do. It self-heals every time, `central-db` does not restart and no data is lost. Do not go looking at the FlashBlade: checkpoints in the same window sync in 0.003 s. The probe is not tunable — the `Central` CRD has no probe fields and the Deployment is owned by `Central/stackrox-central-services`, so a patched value is reconciled back. Confirm it is this and not something new by counting connections per second-of-minute: `oc -n stackrox logs <central-db-pod> -c central-db --since=10m \| grep 'connection received' \| sed -E 's/^[0-9-]+ [0-9]{2}:[0-9]{2}:([0-9]{2}).*/\1/' \| sort \| uniq -c` — a flat ~8/s with a spike at :50-:55 is this |
+| The ACS console says "The database is currently not available", then recovers by itself a few seconds later, repeatedly | Not a fault, and not storage. Central opens about 900 connections a minute to its own database in a six-second burst at :50-:55 of every minute. The postmaster serialises accepting and forking them, each backend paying an OpenSSL initialisation under FIPS, so `central-db`'s readiness probe (`pg_isready`, `timeoutSeconds: 1`) queues behind the burst and times out. Three failures and the kubelet drops `central-db` from the Service endpoints, which is the banner. Measured p50 136 ms, p99 1204 ms, max 1613 ms (MOC-issues #845) | Nothing; it self-heals, `central-db` does not restart and no data is lost. Do not look at the FlashBlade: checkpoints in the same window sync in 0.003 s. The probe is not tunable: the `Central` CRD has no probe fields, and the Deployment is owned by `Central/stackrox-central-services`, so a patched value is reconciled back. To confirm it is this, count connections per second-of-minute: `oc -n stackrox logs <central-db-pod> -c central-db --since=10m \| grep 'connection received' \| sed -E 's/^[0-9-]+ [0-9]{2}:[0-9]{2}:([0-9]{2}).*/\1/' \| sort \| uniq -c`. A flat ~8/s with a spike at :50-:55 is this |
 | Volumes stop attaching after a CSI controller restarts: "dial tcp \<fb-mgmt\>:443: connect: no route to host", then "No valid backend found for ArrayID" | A worker is not in `portworx.yaml`'s `nodes:`, so it has no `br-storage` NNCP. The bridge CNI plugin made an empty `br-storage` with no uplink, and the CSI pods' storage-network interface and FlashBlade management route go nowhere. A running controller hid it by serving a cached backend client | Add it (13.1), then `oc -n portworx rollout restart deploy/px-pure-csi-controller` — connectivity alone is not enough, the cached failure has to go. **Test from a storage-network pod, never from the host** (13.6): no node has that route |
 | A freshly installed worker boots back into the live ISO, or loops with the firmware rewriting its boot order | `coreos-installer` creates no UEFI NVRAM entry; the `redhat` entry only appears after the installed system's first successful boot, so Lenovo's LXPM takes over. Second-hand nodes also carry previous owners' EFI entries that shadow `Hard Disk` | One-time UEFI Hard Disk boot override, then delete the stale entries with `efibootmgr -b <n> -B` (13.4) |
 | The machine-config server returns HTTP 500 and zero bytes for a worker ignition | The request had no `Accept` header | `-H 'Accept: application/vnd.coreos.ignition+json; version=3.2.0'` (13.3) |
@@ -1664,21 +1579,21 @@ oc patch machine.cluster.x-k8s.io -n clusters-<cluster> <machine> --subresource=
 
 ## 10. How changes are made
 
-- Every step above is a reviewed PR, except the by-hand items marked (the
-  realm playbook, ACS init bundles, OIDC uploads, disk wipes).
-- One commit per PR, whose message is the full description: why, and
-  which clusters it changes and how. Open it with `gh pr create -f`.
-- oac-apps needs two approvals. Name reviewers by topic: observability,
-  Keycloak, OAuth and ACS, the FlashBlade; anyone for the rest. The
-  repository's recent merges show who reviews what.
-- A PR that rolls workers or reboots nodes says so, and is merged by hand
-  at an agreed time, after the health check.
-- **Hardware work on a hub node waits until any roll has finished,** and
-  then goes one node at a time: pause the master pool, drain the node
-  (`--force`, for the control-plane guard pods), do the work, uncordon,
-  and wait for the hub's and the hosted clusters' etcd to be healthy
-  before the next node. Two masters down at once takes the hub's API
-  away, and the hosted clusters' etcd loses quorum with it.
+- Every step above is a reviewed PR, except the by-hand items marked (the realm
+  playbook, ACS init bundles, OIDC uploads, disk wipes).
+- One commit per PR, whose message is the full description: why, and which
+  clusters it changes and how. Open it with `gh pr create -f`.
+- oac-apps needs two approvals. Name reviewers by topic: observability, Keycloak,
+  OAuth and ACS, the FlashBlade; anyone for the rest. The repository's recent
+  merges show who reviews what.
+- A PR that rolls workers or reboots nodes says so, and is merged by hand at an
+  agreed time, after the health check.
+- **Hardware work on a hub node waits until any roll has finished,** and then goes
+  one node at a time: pause the master pool, drain the node (`--force`, for the
+  control-plane guard pods), do the work, uncordon, and wait for the hub's and the
+  hosted clusters' etcd to be healthy before the next node. Two masters down at
+  once takes the hub's API away, and the hosted clusters' etcd loses quorum with
+  it.
 
 ---
 
@@ -1698,15 +1613,16 @@ reverted within minutes.
 4. Remove the deny window, and confirm the app syncs clean:
    `scripts/resume-app-sync.sh <app>`.
 
-**Step 4 is the one that gets skipped.** `pause-app-sync.sh` runs `argocd proj windows add default --kind deny --schedule "* * * * *"
---duration 24h`, and a 24-hour window that starts every minute is a
-permanent block, not a timed one. `scripts/resume-app-sync.sh <app>` (oac-apps
-#443) removes every deny window for that one app, with the same `argocd` login
-as the pause; by hand it is `argocd proj windows list default` and then
-`argocd proj windows delete default <id>`, highest id first, since deleting
-one renumbers the rest. A paused app reports
-healthy while quietly accepting drift, which is a worse state than the one
-the pause was for.
+**Step 4 is the one that gets skipped.** `pause-app-sync.sh` runs
+`argocd proj windows add default --kind deny --schedule "* * * * *" --duration 24h`,
+and a 24-hour window that starts every minute is a permanent block. A paused app
+reports healthy while quietly accepting drift, which is worse than the state the
+pause was for.
+
+`scripts/resume-app-sync.sh <app>` (oac-apps #443) removes every deny window for
+that app, with the same `argocd` login as the pause. By hand, run
+`argocd proj windows list default` and then `argocd proj windows delete default
+<id>`, highest id first, since deleting one renumbers the rest.
 
 ### 11.2 SSO is down and kubeadmin is gone
 
