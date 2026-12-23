@@ -586,10 +586,10 @@ check cannot pass without it.
 | `cert-manager.yaml`, `external-dns-operator.yaml` | the `cert-manager-<hub>` role, the zone, and the external-dns IAM user's secret (step 2) |
 | `openshift-gitops.yaml` | the Argo controller at 8Gi, or it runs out of memory once clusters arrive |
 | `acm.yaml`, `acm-placements.yaml`, `hcp-config.yaml`, `metallb.yaml` | ACM and the agent install service (including its `sshAuthorizedKey`); the hosted-clusters ingress address and `hcp` domain; the MetalLB pool |
-| `cluster-certificates.yaml` | a Let's Encrypt wildcard for the apps routes; the API certificate stays off |
+| `cluster-certificates.yaml` | a Let's Encrypt wildcard for the apps routes, and a Let's Encrypt certificate for the API (the chart default: leave `certificates.api` unset). It also sets the audit profile and etcd encryption (`apiServerAudit`, `apiServerEncryption: enabled: true, type: aesgcm`), because it owns the APIServer object. Copy compliant-dev-infra's file; se-prod-hub's still turns the API certificate off |
 | `keycloak-oauth.yaml` | hub login through the step 2j client, reading `cluster/<hub>/keycloak-oidc`. Its Application is `apps/<hub>/keycloak-oauth.yaml` at the **repo root**, not under `values/` |
 | `lvmcluster.yaml` | the LVMCluster device selector at `/dev/mapper/lvms` |
-| `platform-hardening.yaml` | etcd encryption (`apiServerEncryption: enabled: true, type: aesgcm`), the audit profile, allowed registries |
+| `platform-hardening.yaml` | allowed registries, the system use notice |
 | `cluster-version.yaml`, `acm-observability.yaml`, `cluster-observability-operator.yaml`, `object-storage-proxy.yaml`, `user-workload-monitoring.yaml` | the other non-compliance hub components a real hub has: copy a sibling's and change the names, addresses and sizes. Not checked: which of these a first build can leave out |
 
 **Do 17b:** create `hosted-clusters/<hub>/values.yaml` (defaults for the
@@ -675,6 +675,41 @@ STEPS-HUB-WORKER.md): `oc get nns <node>` shows `br-storage` with the uplink
 as a port and an address, and the `interface` in `portworx.yaml` is the name
 `oc get nns` shows holding an address in the storage subnet. If it is
 different, fix `portworx.yaml` by PR.
+
+### Step 20. Check the API certificate, and fix the stored kubeconfig
+
+**Where:** your shell.
+
+**Do:** the chart issues `default-api-certificate` in `openshift-config` and sets
+it as the API server's named certificate, which rolls kube-apiserver across the
+three masters (about 10 minutes each).
+
+```
+KUBECONFIG=$HUB oc -n openshift-config get certificate default-api-certificate   # Ready
+KUBECONFIG=$HUB oc get co kube-apiserver     # Available, not Progressing, when the roll ends
+```
+
+The roll ends after one sync. If kube-apiserver keeps cutting revisions, a
+second Application is applying the APIServer object: only `cluster-certificates`
+may.
+
+The kubeconfig that `build.sh` stored pins the cluster's own CA, so it stops
+verifying once the API serves the Let's Encrypt certificate. Remove the pin:
+
+```
+(umask 077; KUBECONFIG=$HUB oc config view --raw -o json \
+  | jq 'del(.clusters[].cluster["certificate-authority-data"], .clusters[].cluster["certificate-authority"])' > $HUB.noca)
+KUBECONFIG=$HUB.noca oc get nodes          # works, with no CA
+```
+
+Then store it over `cluster/<hub>/kubeadmin`, using a profile that can write
+that secret (`aws secretsmanager put-secret-value --secret-id
+cluster/<hub>/kubeadmin --secret-binary fileb://$HUB.noca`), and use it as
+`$HUB`.
+
+**Done when:** twelve TLS handshakes to `api.<hub domain>:6443` all show a Let's
+Encrypt issuer, and the kubeconfig without the CA lists the nodes. Until the roll
+ends, some requests still get the old certificate.
 
 ## What you have now
 
