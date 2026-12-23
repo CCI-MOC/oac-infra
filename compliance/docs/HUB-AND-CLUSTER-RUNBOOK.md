@@ -1299,10 +1299,12 @@ rm -P $W0
 `HUB_KUBECONFIG` is needed: a hosted cluster's control-plane checks, its Central
 and its etcd backups are all read from the hub.
 
-Expect 2 distinct failing rules on a hosted cluster (compliant-dev-workload0's
-baseline): `cluster-wide-proxy-set`, the same POA&M as the hub, and
-`configure-network-policies-namespaces` for the namespaces whose traffic has not
-been measured yet. Archive the first results as that cluster's baseline.
+Expect 4 distinct failing rules on a hosted cluster (se-prod-workload0 and
+se-staging-workload0 today): `cluster-wide-proxy-set`, the same POA&M as the hub;
+`configure-network-policies-namespaces`, for the namespaces whose traffic has not
+been measured yet; and `resource-requests-quota` and
+`resource-requests-limits-in-deployment`. Archive the first results as that
+cluster's baseline (`baseline-<cluster>.txt`, counts per scan).
 
 - T-32 (registry exceptions) must have no FAIL. A FAIL names a whole registry on
   the allowlist; the fix is in
