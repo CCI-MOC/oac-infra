@@ -1773,14 +1773,18 @@ State on compliant-dev-infra, 2026-12-23:
 | A group filled from the claim | `open-accelerator-admins` |
 | That group bound to `impersonate-admin` | yes (`hub-oac-simple-rbac`) |
 | A member may impersonate `system:admin` | yes; a user outside the group may not |
+| A real SSO login used it | yes: without `--as system:admin` it cannot read the `kubeadmin` secret or create cluster role bindings; with it, both work |
 | `kubeadmin` secret in `kube-system` | still present |
 
-se-prod-hub has the same binding and gives the same answers. The last two
-rows come from a SubjectAccessReview, not a login.
+se-prod-hub has the same binding and gives the same SubjectAccessReview
+answers; the login test has been run on compliant-dev-infra only.
 
 In order:
 
-1. Sign in through SSO and run `oc --as system:admin get nodes`.
+1. Sign in through SSO and compare a plain read with an admin one:
+   `oc get secret kubeadmin -n kube-system -o name` is forbidden, and
+   `oc --as system:admin get secret kubeadmin -n kube-system -o name` works.
+   (Plain `oc get nodes` works too, because the group has `cluster-reader`.)
 2. Confirm the admin kubeconfig is in Secrets Manager and restorable (11.2).
 3. Delete the secret (MOC-issues #755).
 
