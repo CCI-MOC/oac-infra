@@ -1299,12 +1299,12 @@ rm -P $W0
 `HUB_KUBECONFIG` is needed: a hosted cluster's control-plane checks, its Central
 and its etcd backups are all read from the hub.
 
-Expect 4 distinct failing rules on a hosted cluster (se-prod-workload0 and
-se-staging-workload0 today): `cluster-wide-proxy-set`, the same POA&M as the hub;
-`configure-network-policies-namespaces`, for the namespaces whose traffic has not
-been measured yet; and `resource-requests-quota` and
-`resource-requests-limits-in-deployment`. Archive the first results as that
-cluster's baseline (`baseline-<cluster>.txt`, counts per scan).
+Expect 1 failing rule on a hosted cluster: `cluster-wide-proxy-set`, the same
+POA&M as the hub. A namespace with no quota or no default-deny adds
+`resource-requests-quota` or `configure-network-policies-namespaces`; HyperShift's
+empty `<cluster>-worker-upgrade` namespace needs a guardrails entry for that.
+Archive the first results as that cluster's baseline (`baseline-<cluster>.txt`,
+counts per scan).
 
 - T-32 (registry exceptions) must have no FAIL. A FAIL names a whole registry on
   the allowlist; the fix is in
